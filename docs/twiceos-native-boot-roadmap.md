@@ -9,8 +9,8 @@ Samsung Galaxy hosts only. Use the existing OneOS container backend for the inhe
 | Mode | Host partitions | Guest persistence | Eligibility |
 | --- | --- | --- | --- |
 | Temporary DSU | Unchanged | One-shot boot | Compatible curated and imported GSIs |
-| Persistent DSU | Unchanged | Sticky across reboots | Compatible curated and imported GSIs after test |
-| OneOS Sticky (RISKY, planned) | Unchanged | Automatic framework switch after One UI starts | Existing supported Galaxy profiles and tested guest images only |
+| Sticky Mode → DSU Sticky | Unchanged | Sticky across reboots | Compatible curated and imported GSIs after test |
+| Sticky Mode → OneOS Sticky (RISKY, planned) | Unchanged | Automatic framework switch after One UI starts | Existing supported Galaxy profiles and tested guest images only |
 
 ## 1. DSU installation
 
@@ -20,7 +20,9 @@ Samsung Galaxy hosts only. Use the existing OneOS container backend for the inhe
 - [ ] Default to one-shot boot. Identify actual guest session; preserve host data/keys. Revalidate existing container overlays and bridges for native DSU rather than assuming compatibility.
 - [ ] Document unsupported devices and device-specific recovery; retain legacy hot-switch only as explicit choice.
 
-## 2. Persistent boot
+## 2. Sticky Mode
+
+One parent feature, two explicitly selected backends. DSU Sticky uses the Android DSU service; OneOS Sticky uses the existing framework-switching backend. Neither replaces One UI. The planned OneOS option remains unavailable until recovery safeguards are implemented.
 
 ### OneOS Sticky — RISKY / experimental (not implemented)
 

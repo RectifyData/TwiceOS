@@ -35,7 +35,7 @@ class NativeDsuActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "TwiceOS Sticky Mode"
+        title = "DSU Sticky"
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val p = (16 * resources.displayMetrics.density).toInt()
@@ -57,7 +57,7 @@ class NativeDsuActivity : AppCompatActivity() {
                 }, 41)
             },
             button("Enable one-shot") { confirm("Enable one-shot", "Use the installed guest at the next restart.") { change("enable -s", false) } },
-            button("Make guest the default (Sticky Mode)") { confirmSticky() },
+            button("Make guest the default (DSU Sticky)") { confirmSticky() },
             button("Return to One UI") { confirm("Return to One UI", "Disable the guest for future boots, retaining its apps and data. Restart manually after success.") { change("disable", true) } },
             button("Return to One UI and restart") { confirm("Return and restart", "Save your work. TwiceOS will verify that DSU is disabled before restarting.") { change("disable", true, reboot = true) } },
             button("Restart into enabled guest") { confirm("Restart", "Save your work before restarting.") { rebootGuest() } }
@@ -74,7 +74,7 @@ class NativeDsuActivity : AppCompatActivity() {
                 done[i] = checked
                 (d as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = done.all { it }
             }
-            .setPositiveButton("Enable Sticky Mode") { _, _ -> if (done.all { it }) change("enable", false) }
+            .setPositiveButton("Enable DSU Sticky") { _, _ -> if (done.all { it }) change("enable", false) }
             .setNegativeButton(android.R.string.cancel, null)
             .create()
         dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false }

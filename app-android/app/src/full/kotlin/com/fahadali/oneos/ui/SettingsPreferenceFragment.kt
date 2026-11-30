@@ -51,10 +51,22 @@ class SettingsPreferenceFragment : InsetPreferenceFragment() {
         val setup = category(R.string.advanced_card_system)
         setup.addDescribedPreference(Preference(ctx).apply {
             key = "twiceos_native_dsu"
-            title = "Native DSU / Sticky Mode"
-            summary = "Install, test and make a guest the default"
+            title = "Sticky Mode"
+            summary = "Choose DSU Sticky or OneOS Sticky"
             isIconSpaceReserved = false
-            setOnPreferenceClickListener { startActivity(Intent(ctx, NativeDsuActivity::class.java)); true }
+            setOnPreferenceClickListener {
+                AlertDialog.Builder(requireContext())
+                    .setTitle("Sticky Mode")
+                    .setItems(arrayOf("DSU Sticky — experimental", "OneOS Sticky — RISKY / planned")) { _, choice ->
+                        if (choice == 0) startActivity(Intent(ctx, NativeDsuActivity::class.java))
+                        else AlertDialog.Builder(requireContext())
+                            .setTitle("OneOS Sticky — RISKY")
+                            .setMessage("Automatic guest startup after One UI starts is not available yet. A failed switch may cause a black screen or repeated startup failures. This option will remain off by default and requires tested recovery safeguards.")
+                            .setPositiveButton(android.R.string.ok, null).show()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null).show()
+                true
+            }
         })
         row(setup, R.string.image_title, R.string.advanced_file_summary, OuiIcons.drawable.ic_oui_folder_open, ImageActivity::class.java)
         row(setup, R.string.space_title, R.string.advanced_space_summary, OuiIcons.drawable.ic_oui_manage_storage_outline, OldStagesActivity::class.java)
