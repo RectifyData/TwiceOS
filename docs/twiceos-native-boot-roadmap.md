@@ -22,11 +22,15 @@ Samsung Galaxy hosts only. Use the existing OneOS container backend for the inhe
 
 ## 2. Sticky Mode
 
-One parent feature, two explicitly selected backends. DSU Sticky uses the Android DSU service; OneOS Sticky uses the existing framework-switching backend. Neither replaces One UI. The planned OneOS option remains unavailable until recovery safeguards are implemented.
+One parent feature, two explicitly selected boot backends and an experimental storage research option (Super Sticky). DSU Sticky uses the Android DSU service; OneOS Sticky uses the existing framework-switching backend. Neither replaces One UI. The planned OneOS option remains unavailable until recovery safeguards are implemented.
 
 ### OneOS Sticky — RISKY / experimental (not implemented)
 
 Automatic guest startup after every reboot can leave the display or system unusable, interfere with screen lock and recovery, or repeat a failed framework switch. It must remain off by default and be explicitly enabled only after a manual successful guest session. Require a prominent warning, a tested return-to-One-UI path, a persistent one-attempt-per-boot limit, a recovery bypass accessible independently of the guest, and a failed-start circuit breaker that disables automatic switching. Preserve One UI and guest data; never overwrite host partitions. Do not advertise automatic recovery as working until tested on hardware.
+
+### Super Sticky — HIGH RISK / read-only scanner
+
+Inspect the capacity reported by Android's logical partition metadata. Super Sticky is a proposed storage backend for OneOS Sticky, not a native boot mode. No allocation, mapping, metadata mutation, host shrinking or flashing is implemented. Reported headroom is not safely allocatable space. See [design and limitations](super-sticky.md).
 
 ### Native DSU Sticky
 

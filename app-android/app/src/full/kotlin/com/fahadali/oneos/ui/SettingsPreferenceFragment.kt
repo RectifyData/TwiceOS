@@ -52,13 +52,14 @@ class SettingsPreferenceFragment : InsetPreferenceFragment() {
         setup.addDescribedPreference(Preference(ctx).apply {
             key = "twiceos_native_dsu"
             title = "Sticky Mode"
-            summary = "Choose DSU Sticky or OneOS Sticky"
+            summary = "Choose DSU Sticky, OneOS Sticky or Super Sticky"
             isIconSpaceReserved = false
             setOnPreferenceClickListener {
                 AlertDialog.Builder(requireContext())
                     .setTitle("Sticky Mode")
-                    .setItems(arrayOf("DSU Sticky — experimental", "OneOS Sticky — RISKY / planned")) { _, choice ->
+                    .setItems(arrayOf("DSU Sticky — experimental", "OneOS Sticky — RISKY / planned", "Super Sticky — HIGH RISK / scanner")) { _, choice ->
                         if (choice == 0) startActivity(Intent(ctx, NativeDsuActivity::class.java))
+                        else if (choice == 2) startActivity(Intent(ctx, SuperStickyActivity::class.java))
                         else AlertDialog.Builder(requireContext())
                             .setTitle("OneOS Sticky — RISKY")
                             .setMessage("Automatic guest startup after One UI starts is not available yet. A failed switch may cause a black screen or repeated startup failures. This option will remain off by default and requires tested recovery safeguards.")
