@@ -68,7 +68,7 @@ object Readiness {
     }
 
     fun anyBusy(): Boolean =
-        StageCheck.state.busy || PrepareJob.state.busy || LaunchJob.state.busy || LogJob.state.busy || OldStagesJob.state.busy
+        NativeDsuLock.busy || StageCheck.state.busy || PrepareJob.state.busy || LaunchJob.state.busy || LogJob.state.busy || OldStagesJob.state.busy
 
     /** Home calls it on resume and whenever a job's state changes while it is shown. [force]: Try again. */
     fun tick(ctx: Context, force: Boolean = false) {

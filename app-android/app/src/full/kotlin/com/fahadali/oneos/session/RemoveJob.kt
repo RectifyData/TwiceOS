@@ -43,7 +43,7 @@ object RemoveJob : BackgroundJob<RemoveJob.State>(State(), "oneos-remove") {
         StageCheck.state.busy || PrepareJob.state.busy || LaunchJob.state.busy || LogJob.state.busy || OldStagesJob.state.busy
 
     /** Whether [start] can run now (no other job uses root). */
-    fun canStart(): Boolean = !state.busy && !othersBusy()
+    fun canStart(): Boolean = !NativeDsuLock.busy && !state.busy && !othersBusy()
 
     fun start(ctx: Context) = start(ctx, Kind.ALL)
 

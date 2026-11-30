@@ -48,7 +48,7 @@ object OldStagesJob : BackgroundJob<OldStagesJob.State>(State(), "oneos-old-stag
         val busy: Boolean get() = phase == Phase.LISTING || phase == Phase.DELETING || phase == Phase.RESTORING
     }
 
-    private fun othersBusy() = StageCheck.state.busy || PrepareJob.state.busy || LaunchJob.state.busy || LogJob.state.busy
+    private fun othersBusy() = NativeDsuLock.busy || StageCheck.state.busy || PrepareJob.state.busy || LaunchJob.state.busy || LogJob.state.busy
 
     fun refresh(ctx: Context) {
         if (state.busy || othersBusy()) return

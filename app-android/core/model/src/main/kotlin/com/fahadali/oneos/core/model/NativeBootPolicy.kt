@@ -29,6 +29,6 @@ object NativeBootPolicy {
     fun installCommand(imageBytes: Long, userdataBytes: Long): String {
         require(imageBytes in 1..(64L shl 30))
         require(userdataBytes in (2L shl 30)..(64L shl 30))
-        return "/system/bin/gsi_tool install --gsi-size $imageBytes --userdata-size $userdataBytes"
+        return "/system/bin/gsi_tool install --no-reboot --gsi-size $imageBytes --userdata-size $userdataBytes"
     }
 }

@@ -115,7 +115,7 @@ object PrepareJob : BackgroundJob<PrepareJob.State>(State(), "oneos-prepare") {
     @Volatile private var cancelled = false
 
     fun start(ctx: Context, plan: Plan = Plan.AUTO) {
-        if (state.busy || StageCheck.state.busy || LaunchJob.state.busy || LogJob.state.busy) return
+        if (NativeDsuLock.busy || state.busy || StageCheck.state.busy || LaunchJob.state.busy || LogJob.state.busy) return
         val app = ctx.applicationContext
         cancelled = false
         Rate.reset()

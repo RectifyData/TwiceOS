@@ -133,7 +133,7 @@ object LaunchJob : BackgroundJob<LaunchJob.State>(State(), "oneos-launch") {
      * guest for VoLTE (Advanced; off by default). [ticked]: the ticks given now; the remembered ones count too.
      */
     fun start(ctx: Context, dryRun: Boolean, ticked: Set<String>, hideGms: Boolean, secIms: Boolean = false, edmStub: Boolean = false) {
-        if (state.busy || StageCheck.state.busy || PrepareJob.state.busy || LogJob.state.busy) return
+        if (NativeDsuLock.busy || state.busy || StageCheck.state.busy || PrepareJob.state.busy || LogJob.state.busy) return
         val app = ctx.applicationContext
         val guard = com.fahadali.oneos.core.model.LaunchCommitGuard()
         attempt = guard

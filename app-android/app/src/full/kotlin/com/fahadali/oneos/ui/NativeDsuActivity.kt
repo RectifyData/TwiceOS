@@ -16,6 +16,9 @@ import com.fahadali.oneos.session.StageCheck
 import com.fahadali.oneos.session.LaunchJob
 import com.fahadali.oneos.session.PrepareJob
 import com.fahadali.oneos.session.RemoveJob
+import com.fahadali.oneos.session.LogJob
+import com.fahadali.oneos.session.OldStagesJob
+import com.fahadali.oneos.session.NativeDsuLock
 import java.io.File
 import java.io.PushbackInputStream
 import java.security.MessageDigest
@@ -84,12 +87,13 @@ class NativeDsuActivity : AppCompatActivity() {
     }
 
     private fun runJob(work: () -> String) {
-        if (busy) return
+        if (busy || !NativeDsuLock.tryAcquire()) return
         busy = true
         buttons.forEach { it.isEnabled = false }
         statusText.text = "Working… Keep TwiceOS open."
         thread(name = "twiceos-native-dsu") {
             val message = runCatching(work).getOrElse { "Failed: ${it.message ?: it.javaClass.simpleName}" }
+            NativeDsuLock.release()
             runOnUiThread {
                 if (!isDestroyed) {
                     busy = false
@@ -117,7 +121,7 @@ class NativeDsuActivity : AppCompatActivity() {
     }
 
     private fun checkIdleHost() {
-        check(!LaunchJob.state.busy && !PrepareJob.state.busy && !RemoveJob.state.busy && !StageCheck.state.busy) { "Another TwiceOS job is running." }
+        check(!LaunchJob.state.busy && !PrepareJob.state.busy && !RemoveJob.state.busy && !StageCheck.state.busy && !LogJob.state.busy && !OldStagesJob.state.busy) { "Another TwiceOS job is running." }
         val stage = StageCheck.readStatus(applicationContext)
         check(stage.complete && !stage.sessionActive) { "Legacy session is active or could not be checked." }
     }
@@ -127,8 +131,12 @@ class NativeDsuActivity : AppCompatActivity() {
         check(state.installed || state.running) { "No DSU installed." }
         if (!state.running) checkIdleHost()
         if (!allowRunning && verb == "enable -s") check(!state.running) { "Return to One UI first." }
+        if (verb == "enable") check(state.running) { "Boot the guest once and enable Sticky Mode from the guest after testing. Install TwiceOS in the guest if necessary; guest root is required." }
         command(verb)
-        "DSU command completed. Restart manually.\n" + command("status")
+        val observed = command("status")
+        val after = NativeBootPolicy.parseStatus(observed) ?: error("Could not verify DSU state")
+        check(after.enabled == (verb != "disable")) { "DSU did not report the requested state." }
+        "DSU command completed. Restart manually.\n" + observed
     }
 
     private fun install(uri: Uri): String {

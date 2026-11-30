@@ -24,6 +24,7 @@ class NativeBootPolicyTest {
         val cmd = NativeBootPolicy.installCommand(4L shl 30, 8L shl 30)
         assertFalse(cmd.contains("--wipe"))
         assertFalse(cmd.contains("--reboot"))
+        assertTrue(cmd.contains("--no-reboot"))
         assertThrows(IllegalArgumentException::class.java) { NativeBootPolicy.installCommand(-1, 8L shl 30) }
     }
 

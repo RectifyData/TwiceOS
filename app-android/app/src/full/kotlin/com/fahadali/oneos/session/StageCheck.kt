@@ -89,7 +89,7 @@ object StageCheck : BackgroundJob<StageCheck.State>(State(), "oneos-check") {
     private val installd = ReadOnlyRun(ReadOnlyRun.INSTALLD_LIST, "root-lists")
 
     fun start(ctx: Context, mode: Mode) {
-        if (state.busy || PrepareJob.state.busy || LaunchJob.state.busy || LogJob.state.busy) return
+        if (NativeDsuLock.busy || state.busy || PrepareJob.state.busy || LaunchJob.state.busy || LogJob.state.busy) return
         val app = ctx.applicationContext
         val keep = state.result
         update(State(Phase.RUNNING, step = "Checking root…", result = keep))

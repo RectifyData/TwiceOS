@@ -91,7 +91,7 @@ object LogJob : BackgroundJob<LogJob.State>(State(), "oneos-logs") {
 
     /** [auto]: Readiness started it after a return (no dialog: read-only, redacted, kept on the phone until shared). */
     fun start(ctx: Context, auto: Boolean = false) {
-        if (state.busy || StageCheck.state.busy || PrepareJob.state.busy || LaunchJob.state.busy) return
+        if (NativeDsuLock.busy || state.busy || StageCheck.state.busy || PrepareJob.state.busy || LaunchJob.state.busy) return
         val app = ctx.applicationContext
         skipping = false
         update(State(Phase.RUNNING, "Checking root…", auto = auto, sessionId = SessionPrefs.lastLaunch(app)?.sessionId))
