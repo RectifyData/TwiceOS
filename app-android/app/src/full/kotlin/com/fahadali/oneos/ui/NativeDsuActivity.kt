@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AlertDialog
 import com.fahadali.oneos.core.model.NativeBootPolicy
+import com.fahadali.oneos.core.model.GlueCompatibility
 import com.fahadali.oneos.core.root.RootShell
 import com.fahadali.oneos.session.StageCheck
 import com.fahadali.oneos.session.LaunchJob
@@ -61,12 +62,207 @@ class NativeDsuActivity : AppCompatActivity() {
             button("Enable Sticky Mode") { confirm("Sticky Mode", "Enable only after you have tested this guest. One UI stays installed.") { change("enable", false) } },
             button("Return to One UI") { confirm("Return to One UI", "Disable the guest. Restart manually after success.") { change("disable", true) } },
             button("Glue Mode") {
-                AlertDialog.Builder(this).setTitle("Glue Mode")
-                    .setMessage(NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) }))
-                    .setPositiveButton(android.R.string.ok, null).show()
+                runJob { glueCompatibility() }
             }
         )
         setContentView(ScrollView(this).apply { addView(column) })
+    }
+
+    /** Read-only: inspect actual stock device properties and block-device presence. */
+    private fun glueCompatibility(): String {
+        val data = shell("""
+            echo model=${'getprop ro.product.model)
+            echo device=\$(getprop ro.product.device)
+            echo vendor_model=\$(getprop ro.product.vendor.model)
+            echo bootloader=\$(getprop ro.bootloader)
+            echo soc=\$(getprop ro.soc.model)
+            echo platform=\$(getprop ro.board.platform)
+            echo locked=\$(getprop ro.boot.flash.locked)
+            echo verified=\$(getprop ro.boot.verifiedbootstate)
+            echo dynamic=\$(getprop ro.boot.dynamic_partitions)
+            echo retrofit=\$(getprop ro.boot.dynamic_partitions_retrofit)
+            echo ab=\$(getprop ro.build.ab_update)
+            echo virtual=\$(getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    }
+
+}(getprop ro.product.model)
+            echo device=${'getprop ro.product.device)
+            echo vendor_model=\$(getprop ro.product.vendor.model)
+            echo bootloader=\$(getprop ro.bootloader)
+            echo soc=\$(getprop ro.soc.model)
+            echo platform=\$(getprop ro.board.platform)
+            echo locked=\$(getprop ro.boot.flash.locked)
+            echo verified=\$(getprop ro.boot.verifiedbootstate)
+            echo dynamic=\$(getprop ro.boot.dynamic_partitions)
+            echo retrofit=\$(getprop ro.boot.dynamic_partitions_retrofit)
+            echo ab=\$(getprop ro.build.ab_update)
+            echo virtual=\$(getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    }
+
+}(getprop ro.product.device)
+            echo vendor_model=${'getprop ro.product.vendor.model)
+            echo bootloader=\$(getprop ro.bootloader)
+            echo soc=\$(getprop ro.soc.model)
+            echo platform=\$(getprop ro.board.platform)
+            echo locked=\$(getprop ro.boot.flash.locked)
+            echo verified=\$(getprop ro.boot.verifiedbootstate)
+            echo dynamic=\$(getprop ro.boot.dynamic_partitions)
+            echo retrofit=\$(getprop ro.boot.dynamic_partitions_retrofit)
+            echo ab=\$(getprop ro.build.ab_update)
+            echo virtual=\$(getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    }
+
+}(getprop ro.product.vendor.model)
+            echo bootloader=${'getprop ro.bootloader)
+            echo soc=\$(getprop ro.soc.model)
+            echo platform=\$(getprop ro.board.platform)
+            echo locked=\$(getprop ro.boot.flash.locked)
+            echo verified=\$(getprop ro.boot.verifiedbootstate)
+            echo dynamic=\$(getprop ro.boot.dynamic_partitions)
+            echo retrofit=\$(getprop ro.boot.dynamic_partitions_retrofit)
+            echo ab=\$(getprop ro.build.ab_update)
+            echo virtual=\$(getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    }
+
+}(getprop ro.bootloader)
+            echo soc=${'getprop ro.soc.model)
+            echo platform=\$(getprop ro.board.platform)
+            echo locked=\$(getprop ro.boot.flash.locked)
+            echo verified=\$(getprop ro.boot.verifiedbootstate)
+            echo dynamic=\$(getprop ro.boot.dynamic_partitions)
+            echo retrofit=\$(getprop ro.boot.dynamic_partitions_retrofit)
+            echo ab=\$(getprop ro.build.ab_update)
+            echo virtual=\$(getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    }
+
+}(getprop ro.soc.model)
+            echo platform=${'getprop ro.board.platform)
+            echo locked=\$(getprop ro.boot.flash.locked)
+            echo verified=\$(getprop ro.boot.verifiedbootstate)
+            echo dynamic=\$(getprop ro.boot.dynamic_partitions)
+            echo retrofit=\$(getprop ro.boot.dynamic_partitions_retrofit)
+            echo ab=\$(getprop ro.build.ab_update)
+            echo virtual=\$(getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    }
+
+}(getprop ro.board.platform)
+            echo locked=${'getprop ro.boot.flash.locked)
+            echo verified=\$(getprop ro.boot.verifiedbootstate)
+            echo dynamic=\$(getprop ro.boot.dynamic_partitions)
+            echo retrofit=\$(getprop ro.boot.dynamic_partitions_retrofit)
+            echo ab=\$(getprop ro.build.ab_update)
+            echo virtual=\$(getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    }
+
+}(getprop ro.boot.flash.locked)
+            echo verified=${'getprop ro.boot.verifiedbootstate)
+            echo dynamic=\$(getprop ro.boot.dynamic_partitions)
+            echo retrofit=\$(getprop ro.boot.dynamic_partitions_retrofit)
+            echo ab=\$(getprop ro.build.ab_update)
+            echo virtual=\$(getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    }
+
+}(getprop ro.boot.verifiedbootstate)
+            echo dynamic=${'getprop ro.boot.dynamic_partitions)
+            echo retrofit=\$(getprop ro.boot.dynamic_partitions_retrofit)
+            echo ab=\$(getprop ro.build.ab_update)
+            echo virtual=\$(getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    }
+
+}(getprop ro.boot.dynamic_partitions)
+            echo retrofit=${'getprop ro.boot.dynamic_partitions_retrofit)
+            echo ab=\$(getprop ro.build.ab_update)
+            echo virtual=\$(getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    }
+
+}(getprop ro.boot.dynamic_partitions_retrofit)
+            echo ab=${'getprop ro.build.ab_update)
+            echo virtual=\$(getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    }
+
+}(getprop ro.build.ab_update)
+            echo virtual=${'getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    }
+
+}(getprop ro.virtual_ab.enabled)
+            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
+            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
+            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
+        """.trimIndent())
+        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
+            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
     }
 
     private fun confirm(title: String, message: String, action: () -> Unit) {
