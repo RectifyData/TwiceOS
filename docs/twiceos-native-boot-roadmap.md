@@ -4,12 +4,13 @@
 
 ## Architecture
 
-Introduce a BootBackend abstraction: native Android DSU is the preferred backend on verified devices; retain the existing OneOS container backend as an explicitly selected legacy option until parity is established. Never replace host partitions or silently fall back.
+Samsung Galaxy hosts only. Use the existing OneOS container backend for the inherited ROM catalog; native Android DSU remains an optional backend for compatible Galaxy devices and imported GSIs. Never replace host partitions or silently fall back. Automatic OneOS Sticky startup is a risky, experimental, opt-in feature; keep it disabled by default.
 
 | Mode | Host partitions | Guest persistence | Eligibility |
 | --- | --- | --- | --- |
 | Temporary DSU | Unchanged | One-shot boot | Compatible curated and imported GSIs |
 | Persistent DSU | Unchanged | Sticky across reboots | Compatible curated and imported GSIs after test |
+| OneOS Sticky (RISKY, planned) | Unchanged | Automatic framework switch after One UI starts | Existing supported Galaxy profiles and tested guest images only |
 
 ## 1. DSU installation
 
@@ -20,6 +21,12 @@ Introduce a BootBackend abstraction: native Android DSU is the preferred backend
 - [ ] Document unsupported devices and device-specific recovery; retain legacy hot-switch only as explicit choice.
 
 ## 2. Persistent boot
+
+### OneOS Sticky — RISKY / experimental (not implemented)
+
+Automatic guest startup after every reboot can leave the display or system unusable, interfere with screen lock and recovery, or repeat a failed framework switch. It must remain off by default and be explicitly enabled only after a manual successful guest session. Require a prominent warning, a tested return-to-One-UI path, a persistent one-attempt-per-boot limit, a recovery bypass accessible independently of the guest, and a failed-start circuit breaker that disables automatic switching. Preserve One UI and guest data; never overwrite host partitions. Do not advertise automatic recovery as working until tested on hardware.
+
+### Native DSU Sticky
 
 - [ ] Offer DSU sticky mode after successful test and explicit guest confirmation.
 - [ ] Guest TwiceOS companion: reboot to One UI by disabling sticky without discarding the installation; host can re-enable guest. Separate discard action.
