@@ -16,8 +16,12 @@ class NativeBootPolicyTest {
         val image = Images.ALL.first()
         assertEquals(image, NativeBootPolicy.catalogImage(image.rawSha256, image.rawBytes))
         assertNull(NativeBootPolicy.catalogImage(image.rawSha256, image.rawBytes + 1))
-        assertTrue(NativeBootPolicy.glueReason(null).contains("Imported GSIs"))
-        assertTrue(NativeBootPolicy.glueReason(image).contains("no validated"))
+    }
+
+    @Test fun stickyRequiresCompletedGuest() {
+        assertFalse(NativeBootPolicy.canEnableSticky(NativeBootPolicy.Status(false, true, true), true))
+        assertFalse(NativeBootPolicy.canEnableSticky(NativeBootPolicy.Status(true, true, true), false))
+        assertTrue(NativeBootPolicy.canEnableSticky(NativeBootPolicy.Status(true, true, false), true))
     }
 
     @Test fun noImplicitWipe() {

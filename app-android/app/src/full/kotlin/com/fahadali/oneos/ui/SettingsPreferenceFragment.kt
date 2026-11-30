@@ -51,8 +51,8 @@ class SettingsPreferenceFragment : InsetPreferenceFragment() {
         val setup = category(R.string.advanced_card_system)
         setup.addDescribedPreference(Preference(ctx).apply {
             key = "twiceos_native_dsu"
-            title = "Native DSU / Glue Mode"
-            summary = "Install or manage a native secondary Android system"
+            title = "Native DSU / Sticky Mode"
+            summary = "Install, test and make a guest the default"
             isIconSpaceReserved = false
             setOnPreferenceClickListener { startActivity(Intent(ctx, NativeDsuActivity::class.java)); true }
         })

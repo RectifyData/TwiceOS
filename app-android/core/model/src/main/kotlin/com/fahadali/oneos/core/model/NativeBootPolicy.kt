@@ -1,8 +1,8 @@
 package com.fahadali.oneos.core.model
 
-/** Native DSU and permanent installation are distinct operations. */
+/** Native DSU lifecycle and persistent guest boot policy. */
 object NativeBootPolicy {
-    enum class Mode { ONE_SHOT, STICKY, GLUE }
+    enum class Mode { ONE_SHOT, STICKY }
     data class Status(val running: Boolean, val installed: Boolean, val enabled: Boolean)
 
     /** AOSP gsi_tool prints these standalone tokens; unknown or contradictory status fails closed. */
@@ -20,11 +20,9 @@ object NativeBootPolicy {
     fun catalogImage(rawSha256: String, bytes: Long): ImageRef? =
         Images.ALL.firstOrNull { it.rawBytes == bytes && it.rawSha256.equals(rawSha256, ignoreCase = true) }
 
-    /** No validated native recovery payload is shipped in the inherited catalog today. */
-    fun glueReason(image: ImageRef?): String = if (image == null)
-        "Imported GSIs cannot use Glue Mode."
-    else
-        "Glue Mode is not available for ${image.name}: no validated device-native installer and stock recovery package are registered."
+    /** Only the actual running, fully booted guest can become persistent. */
+    fun canEnableSticky(status: Status, bootCompleted: Boolean): Boolean =
+        status.running && status.installed && bootCompleted
 
     fun installCommand(imageBytes: Long, userdataBytes: Long): String {
         require(imageBytes in 1..(64L shl 30))

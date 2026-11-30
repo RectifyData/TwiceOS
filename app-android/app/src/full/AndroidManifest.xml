@@ -30,6 +30,14 @@
             android:name=".session.AppUpdater$ResultReceiver"
             android:exported="false" />
         <activity android:name=".ui.NativeDsuActivity" android:exported="false" />
+        <!-- Direct guest entry bypasses host-only OneOS onboarding. No intent can trigger a root action. -->
+        <activity-alias android:name=".StickyModeLauncher" android:targetActivity=".ui.NativeDsuActivity"
+            android:label="TwiceOS Sticky Mode" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity android:name=".ui.GuestRuntimeActivity" android:exported="false" />
         <activity android:name=".ui.EnvironmentActivity" android:exported="false" />
         <activity android:name=".ui.BootProgressActivity" android:exported="false" />

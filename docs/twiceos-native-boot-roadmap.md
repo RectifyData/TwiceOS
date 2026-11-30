@@ -1,16 +1,15 @@
 # TwiceOS native boot roadmap
 
-**Status: proposed; not implemented or hardware-verified.**
+**Status: native DSU controls implemented experimentally; hardware verification pending.**
 
 ## Architecture
 
-Introduce a BootBackend abstraction: native Android DSU is the preferred backend on verified devices; retain the existing OneOS container backend as an explicitly selected legacy option until parity is established. Native permanent installation is a separate backend, never a DSU operation. Never silently fall back.
+Introduce a BootBackend abstraction: native Android DSU is the preferred backend on verified devices; retain the existing OneOS container backend as an explicitly selected legacy option until parity is established. Never replace host partitions or silently fall back.
 
 | Mode | Host partitions | Guest persistence | Eligibility |
 | --- | --- | --- | --- |
 | Temporary DSU | Unchanged | One-shot boot | Compatible curated and imported GSIs |
 | Persistent DSU | Unchanged | Sticky across reboots | Compatible curated and imported GSIs after test |
-| Glue Mode (permanent override) | Native installation may replace host | Permanent | Exact validated device-native ROM packages only |
 
 ## 1. DSU installation
 
@@ -30,8 +29,8 @@ Introduce a BootBackend abstraction: native Android DSU is the preferred backend
 ## 3. Custom ROMs and generic GSIs
 
 - [ ] Use existing OneOS catalog only; no new ROMs in this milestone. Generic user-supplied GSIs remain guest-only.
-- [ ] Catalog metadata: source, version, Android/API, architecture, vendor requirements, GApps/microG variants, digest, per-device evidence, backend and native installation eligibility.
-- [ ] Arbitrary imported GSIs: DSU temporary/persistent boot only; permanently prohibit override in both UI and privileged backend even after successful boot. Catalog membership alone does not permit override.
+- [ ] Catalog metadata: source, version, Android/API, architecture, vendor requirements, GApps/microG variants, digest, per-device evidence, backend eligibility.
+- [ ] Arbitrary imported GSIs: DSU temporary/persistent boot only; preserve the host.
 
 ## 4. Pre-boot package disabler/uninstaller
 
@@ -47,13 +46,6 @@ Introduce a BootBackend abstraction: native Android DSU is the preferred backend
 - [ ] Adapt guest-specific manager/daemon and authorization with default-deny grants. Validate isolation of host grants/modules, safe mode and return. If isolation is not verified, guest root remains unavailable.
 - [ ] Legacy devices need compatible kernel integration; optional shared kernel modifications are a distinct device-specific operation, not part of guest installation.
 
-## 6. Glue Mode (permanent override) (last, experimental)
-
-- [ ] Exact device + native ROM installation package allowlist, matching tested guest digest or documented equivalent build; verify firmware, partition and AVB compatibility.
-- [ ] Successful boot and notification confirmation unlock separate destructive installation review. Test calls/SMS, data, Wi-Fi, Bluetooth, camera, storage, encryption and reboot. Notification must not directly start irreversible writes.
-- [ ] Independent native/recovery installer, validated stock restore artifacts, external data backup, explicit wipe disclosure, power and storage gates, interruption recovery and rollback where supported. No arbitrary DSU-to-physical image copying. No default EFS, modem, bootloader or unrelated partition changes.
-- [ ] Hard-deny generic GSI imports and unverified device combinations. Never infer permanent installation safety or data retention from DSU boot success.
-
 ## Additional features
 
 - [ ] Floating quick-switch menu in host and guest, ROM compatibility dashboard, guest storage allocation, resumable verified downloads, profile import/export, private local logs and recovery guide.
@@ -62,6 +54,6 @@ Introduce a BootBackend abstraction: native Android DSU is the preferred backend
 
 ## Release gates
 
-Unit tests: policy, state transitions, archive validation, stale approvals, host/guest identity. Fake-backend integration tests: cancellation, interruption and error states. Hardware tests: supported Samsung GKI and legacy/non-DSU devices; repeated reboot, return, failed boot, data/credential isolation, root grant isolation and stock recovery. Build and publish APK prereleases only with known test results, device limitations and unverified override disabled. This document does not change runtime code or represent an APK release.
+Unit tests: policy, state transitions, archive validation, stale approvals, host/guest identity. Fake-backend integration tests: cancellation, interruption and error states. Hardware tests: supported Samsung GKI and legacy/non-DSU devices; repeated reboot, return, failed boot, data/credential isolation, root grant isolation and stock recovery. Build and publish APK prereleases only with known test results and device limitations. This document does not change runtime code or represent an APK release.
 
 References: [AOSP DSU](https://source.android.com/docs/core/ota/dynamic-system-updates), [DSU sticky mode](https://developer.android.com/topic/dsu), [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next), [existing root compatibility](guest-root-provider-compatibility.md).

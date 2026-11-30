@@ -11,7 +11,6 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AlertDialog
 import com.fahadali.oneos.core.model.NativeBootPolicy
-import com.fahadali.oneos.core.model.GlueCompatibility
 import com.fahadali.oneos.core.root.RootShell
 import com.fahadali.oneos.session.StageCheck
 import com.fahadali.oneos.session.LaunchJob
@@ -31,13 +30,12 @@ class NativeDsuActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var buttons: List<Button>
     private var busy = false
-    private var catalogId: String? = null
     private val maxImage = 64L shl 30
     private val userdata = 8L shl 30
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "Native DSU"
+        title = "TwiceOS Sticky Mode"
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val p = (16 * resources.displayMetrics.density).toInt()
@@ -59,36 +57,36 @@ class NativeDsuActivity : AppCompatActivity() {
                 }, 41)
             },
             button("Enable one-shot") { confirm("Enable one-shot", "Use the installed guest at the next restart.") { change("enable -s", false) } },
-            button("Enable Sticky Mode") { confirm("Sticky Mode", "Enable only after you have tested this guest. One UI stays installed.") { change("enable", false) } },
-            button("Return to One UI") { confirm("Return to One UI", "Disable the guest. Restart manually after success.") { change("disable", true) } },
-            button("Glue Mode") {
-                runJob { glueCompatibility() }
-            }
+            button("Make guest the default (Sticky Mode)") { confirmSticky() },
+            button("Return to One UI") { confirm("Return to One UI", "Disable the guest for future boots, retaining its apps and data. Restart manually after success.") { change("disable", true) } },
+            button("Return to One UI and restart") { confirm("Return and restart", "Save your work. TwiceOS will verify that DSU is disabled before restarting.") { change("disable", true, reboot = true) } },
+            button("Restart into enabled guest") { confirm("Restart", "Save your work before restarting.") { rebootGuest() } }
         )
         setContentView(ScrollView(this).apply { addView(column) })
     }
 
-    /** Read-only: inspect actual stock device properties and block-device presence. */
-    private fun glueCompatibility(): String {
-        val data = shell("""
-            echo model=${'$'}(getprop ro.product.model)
-            echo device=${'$'}(getprop ro.product.device)
-            echo vendor_model=${'$'}(getprop ro.product.vendor.model)
-            echo bootloader=${'$'}(getprop ro.bootloader)
-            echo soc=${'$'}(getprop ro.soc.model)
-            echo platform=${'$'}(getprop ro.board.platform)
-            echo locked=${'$'}(getprop ro.boot.flash.locked)
-            echo verified=${'$'}(getprop ro.boot.verifiedbootstate)
-            echo dynamic=${'$'}(getprop ro.boot.dynamic_partitions)
-            echo retrofit=${'$'}(getprop ro.boot.dynamic_partitions_retrofit)
-            echo ab=${'$'}(getprop ro.build.ab_update)
-            echo virtual=${'$'}(getprop ro.virtual_ab.enabled)
-            if [ -b /dev/block/by-name/super ]; then echo super=1; elif [ -d /dev/block/by-name ]; then echo super=0; fi
-            if [ -b /dev/block/by-name/system ] || [ -b /dev/block/by-name/system_a ]; then echo system=1; elif [ -d /dev/block/by-name ]; then echo system=0; fi
-            if [ -x /system/bin/gsi_tool ] && /system/bin/gsi_tool status >/dev/null 2>&1; then echo dsu=1; else echo dsu=0; fi
-        """.trimIndent())
-        return GlueCompatibility.select(GlueCompatibility.fromProbe(data)).describe() +
-            "\n\n" + NativeBootPolicy.glueReason(catalogId?.let { com.fahadali.oneos.core.model.Images.byId(it) })
+    private fun confirmSticky() {
+        val checks = arrayOf("Guest reached its home screen", "Calls, connectivity and storage tested", "Return controls accessible and backup available")
+        val done = BooleanArray(checks.size)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Make guest the default")
+            .setMultiChoiceItems(checks, done) { d, i, checked ->
+                done[i] = checked
+                (d as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = done.all { it }
+            }
+            .setPositiveButton("Enable Sticky Mode") { _, _ -> if (done.all { it }) change("enable", false) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false }
+        dialog.show()
+    }
+
+    private fun rebootGuest() = runJob {
+        val state = NativeBootPolicy.parseStatus(command("status")) ?: error("Unknown DSU state")
+        check(state.installed && state.enabled) { "No enabled guest. Select a boot mode first." }
+        if (!state.running) checkIdleHost()
+        shell("/system/bin/reboot")
+        "Restart requested."
     }
 
     private fun confirm(title: String, message: String, action: () -> Unit) {
@@ -148,17 +146,24 @@ class NativeDsuActivity : AppCompatActivity() {
         check(stage.complete && !stage.sessionActive) { "Legacy session is active or could not be checked." }
     }
 
-    private fun change(verb: String, allowRunning: Boolean) = runJob {
+    private fun change(verb: String, allowRunning: Boolean, reboot: Boolean = false) = runJob {
         val state = NativeBootPolicy.parseStatus(command("status")) ?: error("Unknown DSU state")
         check(state.installed || state.running) { "No DSU installed." }
         if (!state.running) checkIdleHost()
         if (!allowRunning && verb == "enable -s") check(!state.running) { "Return to One UI first." }
-        if (verb == "enable") check(state.running) { "Boot the guest once and enable Sticky Mode from the guest after testing. Install TwiceOS in the guest if necessary; guest root is required." }
+        if (verb == "enable") {
+            val completed = shell("/system/bin/getprop sys.boot_completed").trim() == "1"
+            check(NativeBootPolicy.canEnableSticky(state, completed)) { "Boot the guest fully and test it before enabling Sticky Mode. Guest root is required." }
+        }
         command(verb)
         val observed = command("status")
         val after = NativeBootPolicy.parseStatus(observed) ?: error("Could not verify DSU state")
         check(after.enabled == (verb != "disable")) { "DSU did not report the requested state." }
-        "DSU command completed. Restart manually.\n" + observed
+        if (reboot) {
+            check(verb == "disable" && !after.enabled) { "Return state was not verified." }
+            shell("/system/bin/reboot")
+            "One UI restart requested."
+        } else "DSU command completed. Restart manually.\n" + observed
     }
 
     private fun install(uri: Uri): String {
@@ -196,7 +201,6 @@ class NativeDsuActivity : AppCompatActivity() {
             check(cacheDir.usableSpace > bytes + userdata + 512L * 1024 * 1024) { "Insufficient space for DSU allocation." }
             val hash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
             val image = NativeBootPolicy.catalogImage(hash, bytes)
-            catalogId = image?.id
             checkIdleHost()
             val current = NativeBootPolicy.parseStatus(command("status")) ?: error("Unknown DSU state")
             check(!current.running && !current.installed && !current.enabled) { "DSU state changed. Installation cancelled." }
@@ -205,7 +209,7 @@ class NativeDsuActivity : AppCompatActivity() {
             })
             val after = NativeBootPolicy.parseStatus(command("status")) ?: error("Could not verify installed DSU")
             check(after.installed && after.enabled && !after.running) { "Installation not confirmed by DSU service." }
-            return "DSU installed for one-shot boot. Restart manually.\nImage: ${image?.name ?: "Imported GSI"}\nSHA-256: $hash\nGlue Mode remains unavailable."
+            return "DSU installed for one-shot boot. Restart manually.\nImage: ${image?.name ?: "Imported GSI"}\nSHA-256: $hash\nTest this guest before enabling Sticky Mode."
         } finally {
             temp.delete()
         }
