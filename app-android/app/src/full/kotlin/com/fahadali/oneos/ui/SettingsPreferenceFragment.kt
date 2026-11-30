@@ -49,6 +49,13 @@ class SettingsPreferenceFragment : InsetPreferenceFragment() {
             })
         }
         val setup = category(R.string.advanced_card_system)
+        setup.addDescribedPreference(Preference(ctx).apply {
+            key = "twiceos_native_dsu"
+            title = "Native DSU / Glue Mode"
+            summary = "Install or manage a native secondary Android system"
+            isIconSpaceReserved = false
+            setOnPreferenceClickListener { startActivity(Intent(ctx, NativeDsuActivity::class.java)); true }
+        })
         row(setup, R.string.image_title, R.string.advanced_file_summary, OuiIcons.drawable.ic_oui_folder_open, ImageActivity::class.java)
         row(setup, R.string.space_title, R.string.advanced_space_summary, OuiIcons.drawable.ic_oui_manage_storage_outline, OldStagesActivity::class.java)
         row(setup, R.string.prepare_title, R.string.advanced_setup_summary, OuiIcons.drawable.ic_oui_refresh, PrepareActivity::class.java)

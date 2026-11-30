@@ -10,7 +10,7 @@ Introduce a BootBackend abstraction: native Android DSU is the preferred backend
 | --- | --- | --- | --- |
 | Temporary DSU | Unchanged | One-shot boot | Compatible curated and imported GSIs |
 | Persistent DSU | Unchanged | Sticky across reboots | Compatible curated and imported GSIs after test |
-| Permanent override | Native installation may replace host | Permanent | Exact validated device-native ROM packages only |
+| Glue Mode (permanent override) | Native installation may replace host | Permanent | Exact validated device-native ROM packages only |
 
 ## 1. DSU installation
 
@@ -29,15 +29,14 @@ Introduce a BootBackend abstraction: native Android DSU is the preferred backend
 
 ## 3. Custom ROMs and generic GSIs
 
-- [ ] Reconcile catalog: Images.kt includes experimental LineageOS 24 and PixelOS, but no explicit /e/OS entry in inspected main. Confirm /e/OS source and integration.
-- [ ] Candidate additions: crDroid, Evolution X, Project Matrixx, RisingOS, BlissROMs and AOSP, subject to artifact availability, licensing and compatibility. Keep existing ROMs.
+- [ ] Use existing OneOS catalog only; no new ROMs in this milestone. Generic user-supplied GSIs remain guest-only.
 - [ ] Catalog metadata: source, version, Android/API, architecture, vendor requirements, GApps/microG variants, digest, per-device evidence, backend and native installation eligibility.
 - [ ] Arbitrary imported GSIs: DSU temporary/persistent boot only; permanently prohibit override in both UI and privileged backend even after successful boot. Catalog membership alone does not permit override.
 
 ## 4. Pre-boot package disabler/uninstaller
 
 - [ ] Reuse Debloater.kt, DebloatActivity.kt, Debloat.kt and docs/debloat inventories; adapt for DSU, not blind reuse of container mounts.
-- [ ] Searchable guest-only inventory, safe/caution/protected classifications, dependencies, profiles, restore.
+- [ ] Optional, disabled by default; searchable guest-only inventory, safe/caution/protected classifications, dependencies, profiles, restore.
 - [ ] Select changes before boot; apply guest-only disable/per-user uninstall before setup where supported. Offline physical deletion requires a validated mutable-image pipeline and signature/AVB checks; rebuild EROFS instead of editing it in place.
 - [ ] Protect SystemUI, Settings, setup, critical providers, telephony, keyboard, launcher, TwiceOS and dependencies. Distinguish per-user uninstall from actual image space savings. Never invoke host package changes by accident.
 
@@ -48,7 +47,7 @@ Introduce a BootBackend abstraction: native Android DSU is the preferred backend
 - [ ] Adapt guest-specific manager/daemon and authorization with default-deny grants. Validate isolation of host grants/modules, safe mode and return. If isolation is not verified, guest root remains unavailable.
 - [ ] Legacy devices need compatible kernel integration; optional shared kernel modifications are a distinct device-specific operation, not part of guest installation.
 
-## 6. Permanent override (last, experimental)
+## 6. Glue Mode (permanent override) (last, experimental)
 
 - [ ] Exact device + native ROM installation package allowlist, matching tested guest digest or documented equivalent build; verify firmware, partition and AVB compatibility.
 - [ ] Successful boot and notification confirmation unlock separate destructive installation review. Test calls/SMS, data, Wi-Fi, Bluetooth, camera, storage, encryption and reboot. Notification must not directly start irreversible writes.

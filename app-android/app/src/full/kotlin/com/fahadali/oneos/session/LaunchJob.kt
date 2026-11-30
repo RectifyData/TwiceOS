@@ -236,7 +236,9 @@ object LaunchJob : BackgroundJob<LaunchJob.State>(State(), "oneos-launch") {
         // (their setup hides the same folders). A refusal is only logged: the start goes on.
         if (!guard.isCancelled()) {
             update(state.copy(detail = "Writing the apps to hide…"))
-            Debloater.beforeLaunch(app, image.id)
+            if (Debloater.beforeLaunch(app, image.id) == null) {
+                throw IllegalStateException("Could not synchronize the optional debloater. No guest boot was started; retry to avoid using stale package selections.")
+            }
         }
         if (!guard.commit()) throw Cancelled()
         update(state.copy(cancellable = false))

@@ -95,13 +95,23 @@ class DebloatFragment : CardsFragment() {
             return
         }
 
-        // What the next start leaves out.
+        val enabled = Debloater.enabled(ctx, imageId)
+        val option = Cards.section(column, title = null, rows = true)
+        CardRows.toggle(option, "Enable optional debloater", "Off by default. Your selections are retained when disabled; no apps are hidden.", enabled) { on ->
+            Debloater.setEnabled(ctx, imageId, on)
+            redraw()
+        }
+        if (!enabled) {
+            CardRows.text(option, "The guest will boot with its original package selection.")
+        }
+
+        // Saved selection (applies only when enabled).
         val ticked = apps.filter { it.pkg in hidden }
         val cautionTicked = ticked.count { it.rating == Debloat.Rating.CAUTION }
         val summary = Cards.section(
             column, getString(R.string.debloat_next_start, system),
-            trailing = if (ticked.isEmpty()) getString(R.string.debloat_trailing_none) else getString(R.string.debloat_trailing_set),
-            trailingLevel = if (ticked.isEmpty()) Level.INFO else Level.OK,
+            trailing = if (!enabled) "Disabled" else if (ticked.isEmpty()) getString(R.string.debloat_trailing_none) else getString(R.string.debloat_trailing_set),
+            trailingLevel = if (!enabled || ticked.isEmpty()) Level.INFO else Level.OK,
         )
         CardRows.stats(
             summary,

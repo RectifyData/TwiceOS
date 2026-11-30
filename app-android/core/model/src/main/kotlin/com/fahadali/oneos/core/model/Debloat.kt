@@ -72,6 +72,10 @@ object Debloat {
     fun forImage(all: List<App>, image: String): List<App> =
         all.filter { image in it.images }.sortedWith(compareBy<App>({ it.rating }, { it.label.lowercase() }, { it.pkg }))
 
+    /** Opt-in; disabling always emits an empty list, never an older saved selection. */
+    fun effective(all: List<App>, selected: Set<String>, enabled: Boolean): List<App> =
+        if (enabled) all.filter { it.pkg in selected } else emptyList()
+
     /** Root's `debloat` stdin for [apps]: one `<package> TAB <folder>` line per folder; empty = hide nothing. */
     fun listText(apps: Collection<App>): String =
         apps.sortedBy { it.pkg }.flatMap { a -> a.folders.map { "${a.pkg}\t$it\n" } }.take(MAX_LINES).joinToString("")

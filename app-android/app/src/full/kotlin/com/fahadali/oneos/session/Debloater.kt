@@ -21,6 +21,12 @@ object Debloater {
 
     private fun key(image: String) = "hidden:$image"
 
+    fun enabled(ctx: Context, image: String): Boolean = prefs(ctx).getBoolean("enabled:$image", false)
+
+    fun setEnabled(ctx: Context, image: String, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean("enabled:$image", enabled).apply()
+    }
+
     /** Every system's apps from the asset (read once). */
     fun all(ctx: Context): List<Debloat.App> = cache ?: runCatching {
         ctx.applicationContext.assets.open(Debloat.ASSET).bufferedReader().use { Debloat.parse(it.readText()) }
@@ -48,7 +54,7 @@ object Debloater {
      */
     fun beforeLaunch(ctx: Context, image: String): Int? {
         val app = ctx.applicationContext
-        val apps = apps(app, image).let { list -> val h = hidden(app, image); list.filter { it.pkg in h } }
+        val apps = Debloat.effective(apps(app, image), hidden(app, image), enabled(app, image))
         val bytes = Debloat.listText(apps).toByteArray()
         val reply = runCatching {
             RootVerbs.run(
