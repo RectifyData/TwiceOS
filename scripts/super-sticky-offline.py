@@ -191,7 +191,7 @@ def unpack(super_file, destination):
     return results
 
 
-def verify_repack(before, after, guest_digest, group):
+def verify_repack(before, after, guest_digest, group, scratch_parent=None):
     b, a = metadata(before), metadata(after)
     geometry(after)
     if a["total"] != b["total"] or a["groups"] != b["groups"]:
@@ -204,7 +204,7 @@ def verify_repack(before, after, guest_digest, group):
             raise ProvisionError("Original logical partition changed: " + name)
     if len(a["partitions"]) != len(b["partitions"]) + 1:
         raise ProvisionError("Unexpected extra logical partitions")
-    with tempfile.TemporaryDirectory(prefix="twiceos-compare-") as t:
+    with tempfile.TemporaryDirectory(prefix="twiceos-compare-", dir=scratch_parent) as t:
         root = Path(t)
         original = unpack(before, root / "old")
         updated = unpack(after, root / "new")
@@ -234,7 +234,7 @@ def build(source, guest, output, group, expected_sha, reserve=DEFAULT_RESERVE):
         shutil.copyfile(source, candidate)
         run_tool("lpadd", "--readonly", str(candidate), GUEST, group, str(guest))
         expected = {"size": result["guest_bytes"], "sha256": result["guest_sha256"]}
-        verify_repack(source, candidate, expected, group)
+        verify_repack(source, candidate, expected, group, scratch_parent=Path(tmp))
         if sha256(source) != result["source_sha256"] or sha256(guest) != result["guest_sha256"]:
             raise ProvisionError("Source or guest changed during image assembly")
         result["output_sha256"] = sha256(candidate)
