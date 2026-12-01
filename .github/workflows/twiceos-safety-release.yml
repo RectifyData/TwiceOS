@@ -15,12 +15,16 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  packages: read
 concurrency:
   group: twiceos-safety-release
   cancel-in-progress: false
 jobs:
   source-prerelease:
     runs-on: ubuntu-latest
+    env:
+      GH_PACKAGES_USER: ${{ github.actor }}
+      GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_PAT || github.token }}
     steps:
       - uses: actions/checkout@v4
       - name: Java 21
