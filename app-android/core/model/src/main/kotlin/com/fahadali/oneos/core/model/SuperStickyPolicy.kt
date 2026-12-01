@@ -19,6 +19,35 @@ object SuperStickyPolicy {
         return DetectedGuest(size, group)
     }
 
+    private val SHA256 = Regex("[0-9a-fA-F]{64}")
+
+    /**
+     * After /data was erased, authenticate a previously reserved system image
+     * against the *pinned* raw-byte SHA-256 and length from this app's catalogue.
+     * This never authorizes a mount, write, or boot by itself.
+     */
+    fun verifiedCatalogImage(
+        imageBytes: Long,
+        observedSha256: String,
+        allowedImages: List<ImageRef>,
+    ): ImageRef? {
+        if (imageBytes < 4096 || !SHA256.matches(observedSha256)) return null
+        return allowedImages.firstOrNull {
+            it.rawBytes == imageBytes && it.rawSha256.equals(observedSha256, ignoreCase = true)
+        }
+    }
+
+    /** A single sha256sum result for the one fixed root-owned mapper path. */
+    fun parseBlockHash(output: String, device: String = "/dev/block/mapper/twiceos_guest"): String? {
+        val lines = output.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.size != 1) return null
+        val line = lines.single()
+        val match = Regex("^([0-9a-fA-F]{64})[\\t ]+\\*?(.+)$").matchEntire(line)
+            ?: return null
+        if (match.groupValues[2] != device) return null
+        return match.groupValues[1].lowercase()
+    }
+
     /** Design projection only. A factory reset does not currently restore or activate a guest. */
     data class ResetProjection(
         val systemImageRetained: Boolean?,

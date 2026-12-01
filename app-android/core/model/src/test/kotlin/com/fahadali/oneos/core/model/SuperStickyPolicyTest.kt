@@ -35,6 +35,27 @@ class SuperStickyPolicyTest {
         assertNull(SuperStickyPolicy.detectGuest("twiceos_guest", "4096", ""))
     }
 
+    @Test fun factoryResetReadOnlyAuthenticationRequiresExactPinnedImage() {
+        val pinned = Images.ALL.first()
+        assertEquals(pinned, SuperStickyPolicy.verifiedCatalogImage(
+            pinned.rawBytes, pinned.rawSha256.uppercase(), listOf(pinned)
+        ))
+        assertNull(SuperStickyPolicy.verifiedCatalogImage(pinned.rawBytes, "0".repeat(64), listOf(pinned)))
+        assertNull(SuperStickyPolicy.verifiedCatalogImage(pinned.rawBytes + 4096, pinned.rawSha256, listOf(pinned)))
+        assertNull(SuperStickyPolicy.verifiedCatalogImage(pinned.rawBytes, "invalid", listOf(pinned)))
+        assertNull(SuperStickyPolicy.verifiedCatalogImage(pinned.rawBytes, pinned.rawSha256, emptyList()))
+    }
+
+    @Test fun blockHashRejectsForeignOrAmbiguousOutput() {
+        val d = "/dev/block/mapper/twiceos_guest"
+        val sha = "a".repeat(64)
+        assertEquals(sha, SuperStickyPolicy.parseBlockHash("$sha  $d\\n".replace("\\n", "\n")))
+        assertNull(SuperStickyPolicy.parseBlockHash("$sha  /dev/block/mapper/system"))
+        assertNull(SuperStickyPolicy.parseBlockHash("$sha  $d\n$sha  $d"))
+        assertNull(SuperStickyPolicy.parseBlockHash("permission denied"))
+        assertNull(SuperStickyPolicy.parseBlockHash("0".repeat(63) + "  $d"))
+    }
+
     @Test fun rejectsMissingOrInvalidMetadata() {
         for ((total, used) in listOf(null to "1", "100" to null, "0" to "0", "100" to "-1",
             "100" to "101", "1.2" to "1", "9223372036854775808" to "0")) {

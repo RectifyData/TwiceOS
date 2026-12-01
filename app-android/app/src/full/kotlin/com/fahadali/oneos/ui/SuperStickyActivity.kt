@@ -34,8 +34,14 @@ class SuperStickyFragment : InsetPreferenceFragment() {
     private var scanning = false
     private var report: Report? = null
     private var message = "No scan performed."
+    private var verificationMessage = "Not verified."
 
-    private data class Candidate(val name: String, val bytes: Long, val tested: Boolean)
+    private data class Candidate(
+        val name: String,
+        val bytes: Long,
+        val tested: Boolean,
+        val rawSha256: String,
+    )
     private data class Report(
         val profile: String,
         val capacity: SuperStickyPolicy.Capacity,
@@ -76,8 +82,19 @@ class SuperStickyFragment : InsetPreferenceFragment() {
             info(storage, "guest", "Retained guest system scan", r.detectedGuest?.let {
                 "Logical partition found: " + SuperStickyPolicy.GUEST_PARTITION_NAME +
                     " • " + fmt(it.bytes) + " • group " + it.group +
-                    "\nUnverified: partition name alone does not authenticate the image or enable boot."
+                    "\nNot trusted until its contents match a pinned catalogue image."
             } ?: "No reserved TwiceOS guest partition detected in current super metadata.")
+            if (r.detectedGuest != null) {
+                storage.addPreference(Preference(ctx).apply {
+                    key = "verify"
+                    title = if (scanning) "Checking retained system…" else "Verify retained guest system"
+                    summary = "Read-only SHA-256 of the entire reserved partition. No boot or storage changes."
+                    setIcon(OuiIcons.drawable.ic_oui_lock)
+                    isEnabled = !scanning
+                    setOnPreferenceClickListener { startVerification(); true }
+                })
+                info(storage, "verify_result", "Verification", verificationMessage)
+            }
             val roms = group("Existing ROM catalog • " + r.profile)
             for ((index, image) in r.candidates.withIndex()) {
                 val fit = SuperStickyPolicy.fit(r.capacity, image.bytes)
@@ -122,6 +139,7 @@ class SuperStickyFragment : InsetPreferenceFragment() {
         val host = requireActivity()
         scanning = true
         report = null
+        verificationMessage = "Not verified."
         message = "Reading logical partition metadata…"
         onCreatePreferences(null, null)
         thread(name = "twiceos-super-scan") {
@@ -133,7 +151,7 @@ class SuperStickyFragment : InsetPreferenceFragment() {
                         ?: error("No enabled OneOS profile matches this Galaxy.")
                     val scan = readCapacity()
                     Report(profile.label, scan.capacity, profile.images().map { image ->
-                        Candidate(image.name, image.rawBytes, profile.choice(image.id)?.tested == true)
+                        Candidate(image.name, image.rawBytes, profile.choice(image.id)?.tested == true, image.rawSha256)
                     }, scan.detectedGuest)
                 }
             } finally {
@@ -144,6 +162,83 @@ class SuperStickyFragment : InsetPreferenceFragment() {
                 report = outcome.getOrNull()
                 message = outcome.fold({ "Read-only scan complete. No storage changed." },
                     { "Scan unavailable: " + (it.message ?: it.javaClass.simpleName) })
+                if (isAdded && !host.isDestroyed) onCreatePreferences(null, null)
+            }
+        }
+    }
+
+    /**
+     * An optional recovery check after a /data wipe and app reinstall.
+     * Only read an existing, named, currently mapped logical partition.
+     * No arbitrary path from the JSON report is ever executed as shell input.
+     */
+    private fun startVerification() {
+        val previous = report ?: return
+        val guest = previous.detectedGuest ?: return
+        if (scanning) return
+        if (!NativeDsuLock.tryAcquire()) {
+            verificationMessage = "Another TwiceOS operation is active."
+            onCreatePreferences(null, null)
+            return
+        }
+        if (LaunchJob.state.busy || PrepareJob.state.busy || RemoveJob.state.busy ||
+            StageCheck.state.busy || LogJob.state.busy || OldStagesJob.state.busy) {
+            NativeDsuLock.release()
+            verificationMessage = "Another TwiceOS operation is active."
+            onCreatePreferences(null, null)
+            return
+        }
+        val host = requireActivity()
+        val app = requireContext().applicationContext
+        scanning = true
+        verificationMessage = "Checking metadata and hashing retained system (read-only)…"
+        onCreatePreferences(null, null)
+        thread(name = "twiceos-verify-super") {
+            val outcome = try {
+                runCatching {
+                    val checked = StageCheck.runBlocking(app, StageCheck.Mode.STAGE_ONLY)
+                    check(checked.status.complete && !checked.status.sessionActive) {
+                        "Guest session is active. Return to One UI."
+                    }
+                    val freshProfile = Profiles.resolve(checked.facts).profile?.takeIf { it.enabled }
+                        ?: error("Unsupported Galaxy profile.")
+                    check(freshProfile.label == previous.profile) { "Device profile changed." }
+                    val fresh = readCapacity().detectedGuest
+                        ?: error("Reserved guest partition disappeared.")
+                    check(fresh == guest) { "Guest partition size or group changed; re-scan." }
+                    val eligible = freshProfile.images().filter { it.rawBytes == guest.bytes }
+                    check(eligible.isNotEmpty()) { "No pinned guest image has this exact partition size." }
+                    val path = "/dev/block/mapper/" + SuperStickyPolicy.GUEST_PARTITION_NAME
+                    val result = StringBuilder()
+                    var overflow = false
+                    val end = RootShell(
+                        "/system/bin/sh -c 'test -b /dev/block/mapper/twiceos_guest && " +
+                            "/system/bin/sha256sum /dev/block/mapper/twiceos_guest'"
+                    ).run(null, { line ->
+                        if (result.length + line.length + 1 < 4096) result.append(line).append('\n')
+                        else overflow = true
+                    }, { 10L * 60_000L }, 45L * 60_000L)
+                    check(end.exitCode == 0 && !end.cancelled && !end.killed &&
+                        end.error == null && !overflow) {
+                        "Could not read the reserved guest partition without errors."
+                    }
+                    val sha256 = SuperStickyPolicy.parseBlockHash(result.toString(), path)
+                        ?: error("Unexpected SHA-256 output.")
+                    val found = SuperStickyPolicy.verifiedCatalogImage(guest.bytes, sha256, eligible)
+                        ?: error("Guest bytes do not match any pinned compatible image.")
+                    "Verified read-only: " + found.name +
+                        " (SHA-256 " + sha256.take(12) + "…)\n" +
+                        "Guest bytes survive only while this super partition survives. " +
+                        "Activation and automatic boot remain unavailable."
+                }
+            } finally {
+                NativeDsuLock.release()
+            }
+            host.runOnUiThread {
+                scanning = false
+                verificationMessage = outcome.getOrElse {
+                    "Verification failed: " + (it.message ?: it.javaClass.simpleName)
+                }
                 if (isAdded && !host.isDestroyed) onCreatePreferences(null, null)
             }
         }
