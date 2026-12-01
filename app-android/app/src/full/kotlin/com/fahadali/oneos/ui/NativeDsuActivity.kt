@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import androidx.fragment.app.Fragment
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
@@ -59,7 +60,7 @@ class NativeDsuFragment : InsetPreferenceFragment() {
             })
         }
         val status = group("Experimental")
-        row(status, "info", "Native DSU only", "Back up your device first. Existing OneOS images and imported GSIs may not boot natively.", OuiIcons.drawable.ic_oui_lock)
+        row(status, "info", "Native DSU only", "Back up your device first. AOSP DSU requires trusted images and OEM support. Imported GSIs may fail verification or boot.", OuiIcons.drawable.ic_oui_lock)
         row(status, "status", "Check DSU status", message, OuiIcons.drawable.ic_oui_refresh) { runJob { command("status") } }
         val boot = group("Guest system")
         row(boot, "install", "Install raw / gzip image", "One-shot boot by default", OuiIcons.drawable.ic_oui_folder_open) {
@@ -118,7 +119,7 @@ class NativeDsuFragment : InsetPreferenceFragment() {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data ?: return
         if (requestCode == 41 && resultCode == Activity.RESULT_OK && !busy) {
-            confirm("Install native DSU", "A new DSU requires an empty DSU slot and at least 8 GiB guest userdata plus image and temporary storage. This does not overwrite One UI.") {
+            confirm("Install native DSU", "A new DSU needs an empty slot, supported vendor/kernel, OEM image trust, and free space for the image, its temporary copy and 8 GiB guest userdata. Boot failure is possible. One UI partitions are not intentionally replaced.") {
                 runJob { install(uri) }
             }
         }
@@ -192,6 +193,7 @@ class NativeDsuFragment : InsetPreferenceFragment() {
     }
 
     private fun install(uri: Uri): String {
+        check(Build.MANUFACTURER.equals("samsung", ignoreCase = true)) { "Install DSU only from a Samsung Galaxy host." }
         checkIdleHost()
         val before = NativeBootPolicy.parseStatus(command("status")) ?: error("Unknown DSU state")
         check(!before.installed && !before.running && !before.enabled) { "An existing DSU must be removed through Android's DSU controls first." }
@@ -220,9 +222,10 @@ class NativeDsuFragment : InsetPreferenceFragment() {
                 }
             }
             check(bytes > 4096 && bytes % 4096 == 0L) { "Expected aligned raw system image." }
-            val header = ByteArray(4)
-            temp.inputStream().use { check(it.read(header) == 4) }
-            check(!header.contentEquals(byteArrayOf(0x3a, 0xff.toByte(), 0x26, 0xed.toByte()))) { "Convert sparse images to raw first." }
+            val firstBlock = ByteArray(4096)
+            temp.inputStream().use { check(it.read(firstBlock) == firstBlock.size) }
+            val filesystem = NativeBootPolicy.rawFilesystem(firstBlock)
+                ?: error("Not a recognised raw ext4/EROFS system image. Convert sparse images first.")
             check(app.cacheDir.usableSpace > bytes + userdata + 512L * 1024 * 1024) { "Insufficient space for DSU allocation." }
             val hash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
             val image = NativeBootPolicy.catalogImage(hash, bytes)
@@ -234,7 +237,7 @@ class NativeDsuFragment : InsetPreferenceFragment() {
             })
             val after = NativeBootPolicy.parseStatus(command("status")) ?: error("Could not verify installed DSU")
             check(after.installed && after.enabled && !after.running) { "Installation not confirmed by DSU service." }
-            return "DSU installed for one-shot boot. Restart manually.\nImage: ${image?.name ?: "Imported GSI"}\nSHA-256: $hash\nTest this guest before enabling Sticky Mode."
+            return "DSU installed for one-shot boot. Restart manually.\nImage: ${image?.name ?: "Imported GSI"}\nFormat: $filesystem\nSHA-256: $hash\nTest this guest before enabling Sticky Mode."
         } finally {
             temp.delete()
         }

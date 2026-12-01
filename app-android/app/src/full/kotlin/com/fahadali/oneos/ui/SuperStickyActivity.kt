@@ -50,7 +50,7 @@ class SuperStickyFragment : InsetPreferenceFragment() {
             })
         }
         val safety = group("High risk • Experimental")
-        info(safety, "warning", "Storage feasibility only", "No partition allocation or write is enabled. One UI remains intact. Reported headroom is not safe allocation capacity.", OuiIcons.drawable.ic_oui_lock)
+        info(safety, "warning", "Storage feasibility only", "No partition write is enabled. One UI's logical partitions remain intact. Arithmetic headroom is not verified spare storage or OTA-safe capacity.", OuiIcons.drawable.ic_oui_lock)
         val storage = group("Internal storage")
         storage.addPreference(Preference(ctx).apply {
             key = "scan"; title = if (scanning) "Scanning…" else "Scan super capacity"
@@ -63,7 +63,7 @@ class SuperStickyFragment : InsetPreferenceFragment() {
         report?.let { r ->
             info(storage, "total", "Super capacity", fmt(r.capacity.total))
             info(storage, "used", "Reported used", fmt(r.capacity.used))
-            info(storage, "free", "Reported headroom", fmt(r.capacity.reportedHeadroom))
+            info(storage, "free", "Arithmetic headroom (not allocatable)", fmt(r.capacity.reportedHeadroom))
             val roms = group("Existing ROM catalog • " + r.profile)
             for ((index, image) in r.candidates.withIndex()) {
                 val fit = SuperStickyPolicy.fit(r.capacity, image.bytes)
@@ -77,9 +77,10 @@ class SuperStickyFragment : InsetPreferenceFragment() {
             }
         }
         val layout = group("Intended storage layout")
-        info(layout, "system", "Guest system", "Persistent dedicated logical storage in super, if supported. Not implemented.")
+        info(layout, "system", "Guest system", "Goal: keep the guest system image in dedicated unused super space beside One UI. No allocation or mounting is implemented.")
         info(layout, "data", "Shared /data capacity", "Host and guest use the same physical userdata capacity, with private application data isolated. No fixed userdata split.")
-        info(layout, "ota", "Firmware updates and reset", "No survival guarantee. Updates may overwrite or reclaim super; a factory reset erases guest userdata and Sticky configuration.")
+        info(layout, "reset", "Factory reset resilience", "A /data-only reset should leave a guest system image in super untouched. Guest apps, data and startup registration would still be lost. Post-reset rediscovery is not implemented.")
+        info(layout, "ota", "Firmware and recovery", "Firmware flashes, OTA resizing, recovery operations and some OEM resets may reclaim super. Preservation is unverified; never treat this as a backup.")
         screen.addBottomInset()
         preferenceScreen = screen
     }

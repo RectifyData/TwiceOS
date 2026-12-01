@@ -10,7 +10,13 @@ Super Sticky is an optional proposed internal storage backend for OneOS Sticky o
 - No raw writes, logical partition creation, resizing, mapping, mounting or guest installation. Scanner is not invoked automatically.
 
 ## Constraints
-Reported headroom is not free extents or a safe allocation limit. Logical partition metadata, alignment, group limits, alternate slots, virtual A/B snapshots, OTA reserve and firmware-specific behavior must be accounted for. Do not assume factory reset or firmware updates preserve a guest. Guest userdata and configuration remain on /data with the current implementation. A locked boot chain still verifies the host.
+Reported headroom is not free extents or a safe allocation limit. Logical partition metadata, alignment, group limits, alternate slots, virtual A/B snapshots, OTA reserve and firmware-specific behavior must be accounted for. Do not assume factory reset or firmware updates preserve a guest. The target design stores the guest system in super alongside One UI so an ordinary /data-only factory reset does not erase those system bytes. This is not currently implemented or verified on hardware. Guest application data and startup registration on /data would be erased; persistent discovery must be implemented independently of /data before "sticks after reset" could mean usable guest boot. OEM recovery actions, complete firmware flashes and OTAs can alter super. A locked boot chain still verifies the host.
+
+## Factory reset contract (proposed)
+- **Keep:** One UI's original logical partitions and the guest's dedicated, read-only system image in super if the reset leaves super unchanged.
+- **Reset:** guest accounts, apps' writable data, and /data-based registration along with host userdata. Shared physical /data is not persistent.
+- **Recover:** after reset, independently rediscover and authenticate the image/metadata; require user opt-in to enable guest launch again, with an accessible One UI fallback.
+- **Not guaranteed:** Samsung recovery, OTA, or firmware flashing can modify or erase super. Neither this scanner nor the existing DSU backend implements this retention contract.
 
 ## Gates for future development
 Require exact device/firmware evidence, an OEM-supported safe allocation mechanism, reserved update capacity, recovery verification and independent stock restoration before enabling any storage changes. A successful scan is never authorization to modify partitions. No automatic fallback to repartitioning.

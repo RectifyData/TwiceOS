@@ -8,6 +8,21 @@ object SuperStickyPolicy {
 
     enum class Fit { INVALID, TOO_LARGE, ARITHMETIC_FIT }
 
+    /** Design projection only. A factory reset does not currently restore or activate a guest. */
+    data class ResetProjection(
+        val systemImageRetained: Boolean?,
+        val guestApplicationDataRetained: Boolean,
+        val automaticStartupRetained: Boolean,
+    )
+
+    /** /data-only reset must not be presented as erasing an image outside /data. */
+    fun projectedAfterFactoryReset(superUnchanged: Boolean?): ResetProjection =
+        ResetProjection(
+            systemImageRetained = superUnchanged,
+            guestApplicationDataRetained = false,
+            automaticStartupRetained = false,
+        )
+
     /** Size comparison alone. This can never authorize a partition change. */
     fun fit(capacity: Capacity, rawImageBytes: Long): Fit = when {
         capacity.total <= 0 || capacity.used < 0 || capacity.used > capacity.total ||

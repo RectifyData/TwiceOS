@@ -30,7 +30,7 @@ Automatic guest startup after every reboot can leave the display or system unusa
 
 ### Super Sticky — HIGH RISK / read-only scanner
 
-Inspect Android logical partition metadata and compare the exact supported Galaxy profile's existing ROM sizes against reported headroom. Both Sticky screens use the existing Samsung SESL9 preference layout. Super Sticky is a proposed storage backend for OneOS Sticky, not a native boot mode. No allocation, mapping, metadata mutation, host shrinking or flashing is implemented. Reported headroom is not safely allocatable space. See [design and limitations](super-sticky.md).
+Inspect Android logical partition metadata and compare the exact supported Galaxy profile's existing ROM sizes against reported headroom. Both Sticky screens use the existing Samsung SESL9 preference layout. Super Sticky is a proposed storage backend for OneOS Sticky, not a native boot mode. The intended guest system lives in a dedicated super logical partition beside One UI; a conventional /data-only reset would not remove its bytes. Guest app data and current startup registration are still lost, and authenticated post-reset rediscovery is a separate required feature. No allocation, mapping, metadata mutation, host shrinking or flashing is implemented. Reported headroom is not safely allocatable space. See [design and limitations](super-sticky.md).
 
 ### Native DSU Sticky
 

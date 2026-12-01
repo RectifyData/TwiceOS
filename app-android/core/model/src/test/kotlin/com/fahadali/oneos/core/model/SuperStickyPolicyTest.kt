@@ -17,6 +17,15 @@ class SuperStickyPolicyTest {
         assertEquals(SuperStickyPolicy.Fit.INVALID, SuperStickyPolicy.fit(SuperStickyPolicy.Capacity(100, 101), 1))
     }
 
+    @Test fun factoryResetRetainsSystemOnlyIfSuperSurvives() {
+        val normal = SuperStickyPolicy.projectedAfterFactoryReset(true)
+        assertEquals(true, normal.systemImageRetained)
+        assertFalse(normal.guestApplicationDataRetained)
+        assertFalse(normal.automaticStartupRetained)
+        assertEquals(false, SuperStickyPolicy.projectedAfterFactoryReset(false).systemImageRetained)
+        assertNull(SuperStickyPolicy.projectedAfterFactoryReset(null).systemImageRetained)
+    }
+
     @Test fun rejectsMissingOrInvalidMetadata() {
         for ((total, used) in listOf(null to "1", "100" to null, "0" to "0", "100" to "-1",
             "100" to "101", "1.2" to "1", "9223372036854775808" to "0")) {
