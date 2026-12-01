@@ -10,6 +10,9 @@ on:
       - "app-android/app/src/full/kotlin/com/fahadali/oneos/ui/*Sticky*"
       - "app-android/app/src/full/kotlin/com/fahadali/oneos/ui/NativeDsuActivity.kt"
       - "docs/super-sticky.md"
+      - "docs/super-sticky-offline.md"
+      - "scripts/super-sticky-offline.py"
+      - "scripts/test-super-sticky-offline.py"
       - "docs/twiceos-native-boot-roadmap.md"
       - ".github/workflows/twiceos-safety-release.yml"
   workflow_dispatch:
@@ -33,6 +36,10 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Validate offline Super Sticky packer
+        run: |
+          python3 scripts/test-super-sticky-offline.py -v
+          python3 -m py_compile scripts/super-sticky-offline.py
       - name: Test pure Kotlin safety policies
         id: policy_tests
         continue-on-error: true
@@ -77,9 +84,10 @@ jobs:
             echo "Guest-system persistence across a /data-only factory reset is a design target, not an implemented or guaranteed feature."
             echo "Super Sticky remains READ-ONLY. Never flash this source or debug APK to a partition."
             echo
-            echo "Changes: tighter AOSP DSU status parsing, raw ext4/EROFS input recognition, and documented factory reset boundaries."
+            echo "Changes: offline Super Sticky lpadd provisioner (single-slot raw super only), host partition SHA-256 preservation audit and reset-retained image verification."
+            echo "Offline package builder files are attached. It does not flash super, authorize a firmware install or enable direct guest boot."
           } > safety-release-notes.md
-          apk_args=()
+          apk_args=(scripts/super-sticky-offline.py docs/super-sticky-offline.md)
           if [ "$APK_OUTCOME" = "success" ]; then
             while IFS= read -r -d '' path; do apk_args+=("$path"); done < <(find app-android/app/build/outputs/apk/full/debug -maxdepth 1 -name '*.apk' -type f -print0 2>/dev/null)
           fi
