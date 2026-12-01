@@ -20,7 +20,7 @@ object NativeBootPolicy {
         return Status("running" in prefix, "installed" in prefix, lines[end] == "enabled")
     }
 
-    private val slotLine = Regex("""\\[\\d+] [a-zA-Z0-9._-]+""")
+    private val slotLine = Regex("""\[\d+] [a-zA-Z0-9._-]+""")
     private val sha1 = Regex("[a-fA-F0-9]{40}")
 
     private fun isStatusDiagnostic(line: String): Boolean = when {
