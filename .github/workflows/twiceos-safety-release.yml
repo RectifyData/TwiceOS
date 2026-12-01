@@ -36,8 +36,13 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew :core:model:test --no-daemon --stacktrace
+      - name: Build and stage guest manager (debug)
+        id: guest_build
+        continue-on-error: true
+        run: sh scripts/build-guest-manager.sh debug
       - name: Build installable debug APK (experimental)
         id: apk_build
+        if: steps.guest_build.outcome == 'success'
         continue-on-error: true
         working-directory: app-android
         run: ./gradlew :app:assembleFullDebug --no-daemon --stacktrace
@@ -45,6 +50,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TEST_OUTCOME: ${{ steps.policy_tests.outcome }}
+          GUEST_OUTCOME: ${{ steps.guest_build.outcome }}
           APK_OUTCOME: ${{ steps.apk_build.outcome }}
         shell: bash
         run: |
@@ -54,7 +60,7 @@ jobs:
             echo "Experimental source-only safety update, commit ${GITHUB_SHA}."
             echo
             echo "Pure Kotlin safety policy tests: ${TEST_OUTCOME}."
-            echo "APK build: ${APK_OUTCOME}. No Galaxy device has been validated for Super Sticky partition allocation."
+            echo "Guest manager build: ${GUEST_OUTCOME}; APK build: ${APK_OUTCOME}. No Galaxy device has been validated for Super Sticky partition allocation."
             echo "If an APK is attached, it is an UNSIGNED-HARDWARE-VERIFICATION debug build for experimental testing, not a verified safe install."
             echo "Guest-system persistence across a /data-only factory reset is a design target, not an implemented or guaranteed feature."
             echo "Super Sticky remains READ-ONLY. Do not use this source release as a flashable or installable package."
