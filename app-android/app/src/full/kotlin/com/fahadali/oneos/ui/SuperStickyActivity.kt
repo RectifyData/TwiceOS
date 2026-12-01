@@ -36,7 +36,16 @@ class SuperStickyFragment : InsetPreferenceFragment() {
     private var message = "No scan performed."
 
     private data class Candidate(val name: String, val bytes: Long, val tested: Boolean)
-    private data class Report(val profile: String, val capacity: SuperStickyPolicy.Capacity, val candidates: List<Candidate>)
+    private data class Report(
+        val profile: String,
+        val capacity: SuperStickyPolicy.Capacity,
+        val candidates: List<Candidate>,
+        val detectedGuest: SuperStickyPolicy.DetectedGuest?,
+    )
+    private data class SuperScan(
+        val capacity: SuperStickyPolicy.Capacity,
+        val detectedGuest: SuperStickyPolicy.DetectedGuest?,
+    )
 
     override fun onCreatePreferences(state: Bundle?, rootKey: String?) {
         val ctx = preferenceManager.context
@@ -64,6 +73,11 @@ class SuperStickyFragment : InsetPreferenceFragment() {
             info(storage, "total", "Super capacity", fmt(r.capacity.total))
             info(storage, "used", "Reported used", fmt(r.capacity.used))
             info(storage, "free", "Arithmetic headroom (not allocatable)", fmt(r.capacity.reportedHeadroom))
+            info(storage, "guest", "Retained guest system scan", r.detectedGuest?.let {
+                "Logical partition found: " + SuperStickyPolicy.GUEST_PARTITION_NAME +
+                    " • " + fmt(it.bytes) + " • group " + it.group +
+                    "\nUnverified: partition name alone does not authenticate the image or enable boot."
+            } ?: "No reserved TwiceOS guest partition detected in current super metadata.")
             val roms = group("Existing ROM catalog • " + r.profile)
             for ((index, image) in r.candidates.withIndex()) {
                 val fit = SuperStickyPolicy.fit(r.capacity, image.bytes)
@@ -117,10 +131,10 @@ class SuperStickyFragment : InsetPreferenceFragment() {
                     check(checked.status.complete && !checked.status.sessionActive) { "Return to One UI before scanning." }
                     val profile = Profiles.resolve(checked.facts).profile?.takeIf { it.enabled }
                         ?: error("No enabled OneOS profile matches this Galaxy.")
-                    val cap = readCapacity()
-                    Report(profile.label, cap, profile.images().map { image ->
+                    val scan = readCapacity()
+                    Report(profile.label, scan.capacity, profile.images().map { image ->
                         Candidate(image.name, image.rawBytes, profile.choice(image.id)?.tested == true)
-                    })
+                    }, scan.detectedGuest)
                 }
             } finally {
                 NativeDsuLock.release()
@@ -135,7 +149,7 @@ class SuperStickyFragment : InsetPreferenceFragment() {
         }
     }
 
-    private fun readCapacity(): SuperStickyPolicy.Capacity {
+    private fun readCapacity(): SuperScan {
         val output = StringBuilder()
         var truncated = false
         val end = RootShell("/system/bin/lpdump --json").run(null, { line ->
@@ -153,8 +167,21 @@ class SuperStickyFragment : InsetPreferenceFragment() {
             val key = if (device.has(snake)) snake else camel
             return if (device.isNull(key)) null else device.optString(key, "").takeIf { it.isNotEmpty() }
         }
-        return SuperStickyPolicy.capacity(value("total_size", "totalSize"), value("used_size", "usedSize"))
+        val capacity = SuperStickyPolicy.capacity(value("total_size", "totalSize"), value("used_size", "usedSize"))
             ?: error("Incomplete or inconsistent super capacity.")
+        val partitions = json.optJSONArray("partitions")
+        var detected: SuperStickyPolicy.DetectedGuest? = null
+        if (partitions != null) for (index in 0 until partitions.length()) {
+            val part = partitions.optJSONObject(index) ?: continue
+            if (part.optString("name") != SuperStickyPolicy.GUEST_PARTITION_NAME) continue
+            check(detected == null) { "Duplicate guest partition metadata: unsafe to recognise." }
+            fun text(snake: String, camel: String): String =
+                part.optString(if (part.has(snake)) snake else camel, "")
+            detected = SuperStickyPolicy.detectGuest(
+                part.optString("name"), text("size", "size"), text("group_name", "groupName")
+            ) ?: error("Malformed retained guest metadata.")
+        }
+        return SuperScan(capacity, detected)
     }
 
     private fun fmt(bytes: Long) = String.format(Locale.US, "%.2f GiB (%d bytes)", bytes / 1073741824.0, bytes)

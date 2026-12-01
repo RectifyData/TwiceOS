@@ -8,6 +8,17 @@ object SuperStickyPolicy {
 
     enum class Fit { INVALID, TOO_LARGE, ARITHMETIC_FIT }
 
+    /** A fixed name for *discovery only*: a name match is never authentication. */
+    const val GUEST_PARTITION_NAME = "twiceos_guest"
+    data class DetectedGuest(val bytes: Long, val group: String)
+
+    fun detectGuest(name: String?, bytes: String?, group: String?): DetectedGuest? {
+        if (name != GUEST_PARTITION_NAME) return null
+        val size = bytes?.toLongOrNull() ?: return null
+        if (size < 4096 || size % 4096L != 0L || group.isNullOrBlank()) return null
+        return DetectedGuest(size, group)
+    }
+
     /** Design projection only. A factory reset does not currently restore or activate a guest. */
     data class ResetProjection(
         val systemImageRetained: Boolean?,

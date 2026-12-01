@@ -26,6 +26,15 @@ class SuperStickyPolicyTest {
         assertNull(SuperStickyPolicy.projectedAfterFactoryReset(null).systemImageRetained)
     }
 
+    @Test fun discoversButNeverAuthenticatesSuperGuest() {
+        val found = SuperStickyPolicy.detectGuest("twiceos_guest", "4294967296", "example_dynamic_partitions")
+        assertEquals(SuperStickyPolicy.DetectedGuest(4294967296L, "example_dynamic_partitions"), found)
+        assertNull(SuperStickyPolicy.detectGuest("system", "4294967296", "example_dynamic_partitions"))
+        assertNull(SuperStickyPolicy.detectGuest("twiceos_guest", "-1", "example_dynamic_partitions"))
+        assertNull(SuperStickyPolicy.detectGuest("twiceos_guest", "5000", "example_dynamic_partitions"))
+        assertNull(SuperStickyPolicy.detectGuest("twiceos_guest", "4096", ""))
+    }
+
     @Test fun rejectsMissingOrInvalidMetadata() {
         for ((total, used) in listOf(null to "1", "100" to null, "0" to "0", "100" to "-1",
             "100" to "101", "1.2" to "1", "9223372036854775808" to "0")) {
