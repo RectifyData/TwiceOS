@@ -76,7 +76,10 @@ def metadata(image):
         data = json.loads(run_tool("lpdump", "--json", str(image)))
     except (ValueError, TypeError) as error:
         raise ProvisionError("lpdump did not return valid JSON") from error
-    if type(data) is not dict or data.get("enabled") is not True or data.get("retrofit", False):
+    # Host-side lpdump does not set the Android-only ro.boot.dynamic_partitions
+    # property. Even valid offline super images normally report enabled=false.
+    # The parsed liblp tables, not the runtime property, establish validity here.
+    if type(data) is not dict or data.get("retrofit", False):
         raise ProvisionError("Unsupported or retrofit dynamic partition layout")
     dev = data.get("super_device")
     if type(dev) is not dict:

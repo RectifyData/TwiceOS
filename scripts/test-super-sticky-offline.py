@@ -24,6 +24,16 @@ def sample(size=8 * 1024**3):
 
 
 class OfflineProvisionTests(unittest.TestCase):
+    def test_offline_lpdump_can_have_enabled_false(self):
+        for enabled in (False, None):
+            d = sample()
+            if enabled is None:
+                d.pop("enabled")
+            else:
+                d["enabled"] = enabled
+            with mock.patch.object(module, "run_tool", return_value=json.dumps(d)):
+                self.assertIn("system", module.metadata(Path("offline-super.img"))["partitions"])
+
     def test_rejects_duplicate_and_unknown_group(self):
         d = sample()
         with mock.patch.object(module, "run_tool", return_value=json.dumps(d)):
