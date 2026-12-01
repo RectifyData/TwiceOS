@@ -136,6 +136,19 @@ def geometry(image):
     return plain
 
 
+def partition_attributes(image, partition):
+    """Read the actual liblp read-only attribute, not the JSON omission."""
+    plain = run_tool("lpdump", str(image))
+    entries = re.findall(
+        r"(?m)^\s*Name: ([A-Za-z0-9_]+)\s*\n\s*Group: [A-Za-z0-9_]+\s*\n\s*Attributes: ([^\r\n]+)",
+        plain,
+    )
+    matches = [attrs.strip() for name, attrs in entries if name == partition]
+    if len(matches) != 1:
+        raise ProvisionError("Guest partition attributes missing or ambiguous")
+    return set(matches[0].split(","))
+
+
 def guest_format(image):
     with open(image, "rb") as src:
         header = src.read(2048)
@@ -202,6 +215,8 @@ def verify_repack(before, after, guest_digest, group, scratch_parent=None):
     target = a["partitions"].get(GUEST)
     if target is None or target["group"] != group or target["size"] <= 0:
         raise ProvisionError("Guest logical partition not found in rebuilt image")
+    if partition_attributes(after, GUEST) != {"readonly"}:
+        raise ProvisionError("Guest must have exactly the read-only liblp attribute")
     for name, entry in b["partitions"].items():
         if a["partitions"].get(name) != entry:
             raise ProvisionError("Original logical partition changed: " + name)
@@ -236,6 +251,8 @@ def build(source, guest, output, group, expected_sha, reserve=DEFAULT_RESERVE):
         candidate = Path(tmp) / "super.img"
         shutil.copyfile(source, candidate)
         run_tool("lpadd", "--readonly", str(candidate), GUEST, group, str(guest))
+        if candidate.stat().st_size != result["source_bytes"]:
+            raise ProvisionError("Rebuilt super must remain a full-size raw image")
         expected = {"size": result["guest_bytes"], "sha256": result["guest_sha256"]}
         verify_repack(source, candidate, expected, group, scratch_parent=Path(tmp))
         if sha256(source) != result["source_sha256"] or sha256(guest) != result["guest_sha256"]:

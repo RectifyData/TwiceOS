@@ -74,6 +74,21 @@ class OfflineProvisionTests(unittest.TestCase):
             with self.assertRaisesRegex(module.ProvisionError, "Split"):
                 module.metadata(Path("fake"))
 
+    def test_attribute_parser_only_trusts_single_entry(self):
+        plain = ("Partition table:\n Name: system\n Group: main\n"
+                 " Attributes: readonly\n Extents:\n Name: twiceos_guest\n"
+                 " Group: main\n Attributes: readonly\n Extents:\n")
+        with mock.patch.object(module, "run_tool", return_value=plain):
+            self.assertEqual(module.partition_attributes(Path("after"), module.GUEST), {"readonly"})
+        for value in (plain.replace(" Attributes: readonly\n Extents:\n",
+                                    " Attributes: none\n Extents:\n"),
+                      plain + " Name: twiceos_guest\n Group: main\n Attributes: readonly\n"):
+            with mock.patch.object(module, "run_tool", return_value=value):
+                self.assertNotEqual(module.partition_attributes(Path("after"), module.GUEST),
+                                    {"readonly"}) if "none" in value else self.assertRaisesRegex(
+                                        module.ProvisionError, "ambiguous",
+                                        module.partition_attributes, Path("after"), module.GUEST)
+
     def test_plan_refuses_truncated_source_and_missing_reserve(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -108,7 +123,8 @@ class OfflineProvisionTests(unittest.TestCase):
                                 module.GUEST: {"size": 4096, "group": "main"}}}
         with mock.patch.object(module, "metadata", side_effect=[d, after]):
             # Metadata and extraction both checked; mismatched host hashes are fatal.
-            with mock.patch.object(module, "geometry"):
+            with mock.patch.object(module, "geometry"), mock.patch.object(
+                    module, "partition_attributes", return_value={"readonly"}):
                 with mock.patch.object(module, "unpack", side_effect=[
                         {"system": {"size": 100, "sha256": "a" * 64}},
                         {"system": {"size": 100, "sha256": "b" * 64},
@@ -129,6 +145,7 @@ class OfflineProvisionTests(unittest.TestCase):
         changed[module.GUEST] = {"size": 8192, "sha256": "b" * 64}
         with mock.patch.object(module, "metadata", side_effect=[before, after]), \
              mock.patch.object(module, "geometry"), \
+             mock.patch.object(module, "partition_attributes", return_value={"readonly"}), \
              mock.patch.object(module, "unpack", side_effect=[original, changed]):
             with self.assertRaisesRegex(module.ProvisionError, "Retained guest"):
                 module.verify_repack(Path("old"), Path("new"),
