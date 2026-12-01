@@ -134,6 +134,47 @@ class OfflineProvisionTests(unittest.TestCase):
                         module.verify_repack(Path("old"), Path("new"),
                                              {"size": 4096, "sha256": "c" * 64}, "main")
 
+    def test_failure_never_publishes_or_mutates_original(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, guest, output = root / "super.img", root / "guest.img", root / "new-super.img"
+            source.write_bytes(b"S" * 4096)
+            guest.write_bytes(b"G" * 4096)
+            ssum = module.sha256(source)
+            gsum = module.sha256(guest)
+            result = {"source_bytes": 4096, "guest_bytes": 4096,
+                      "source_sha256": ssum, "guest_sha256": gsum}
+            with mock.patch.object(module, "plan", return_value=result), \
+                 mock.patch.object(module, "run_tool", return_value=""), \
+                 mock.patch.object(module, "verify_repack",
+                                   side_effect=module.ProvisionError("Host partition content changed")):
+                with self.assertRaisesRegex(module.ProvisionError, "Host partition"):
+                    module.build(source, guest, output, "main", gsum)
+            self.assertEqual(ssum, module.sha256(source))
+            self.assertFalse(output.exists())
+            self.assertFalse(output.with_suffix(".img.twiceos.json").exists())
+
+    def test_success_publishes_digest_manifest_without_flash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, guest, output = root / "super.img", root / "guest.img", root / "new-super.img"
+            source.write_bytes(b"S" * 4096)
+            guest.write_bytes(b"G" * 4096)
+            ssum = module.sha256(source)
+            gsum = module.sha256(guest)
+            result = {"source_bytes": 4096, "guest_bytes": 4096,
+                      "source_sha256": ssum, "guest_sha256": gsum}
+            with mock.patch.object(module, "plan", return_value=result), \
+                 mock.patch.object(module, "run_tool", return_value=""), \
+                 mock.patch.object(module, "verify_repack") as checked:
+                built = module.build(source, guest, output, "main", gsum)
+                checked.assert_called_once()
+            self.assertTrue(output.is_file())
+            self.assertEqual(ssum, module.sha256(source))
+            self.assertEqual(built["output_sha256"], module.sha256(output))
+            with open(str(output) + ".twiceos.json", encoding="utf-8") as mf:
+                self.assertEqual(json.load(mf)["guest_sha256"], gsum)
+
     def test_repack_requires_guest_bytes_exactly_equal(self):
         before = {"total": 8 * 1024**3, "groups": {"main": 7 * 1024**3},
                   "partitions": {"system": {"size": 3 * 1024**3, "group": "main"}}}
