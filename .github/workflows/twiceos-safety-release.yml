@@ -36,10 +36,16 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew :core:model:test --no-daemon --stacktrace
-      - name: Publish source-only experimental prerelease
+      - name: Build installable debug APK (experimental)
+        id: apk_build
+        continue-on-error: true
+        working-directory: app-android
+        run: ./gradlew :app:assembleFullDebug --no-daemon --stacktrace
+      - name: Publish experimental prerelease
         env:
           GH_TOKEN: ${{ github.token }}
           TEST_OUTCOME: ${{ steps.policy_tests.outcome }}
+          APK_OUTCOME: ${{ steps.apk_build.outcome }}
         shell: bash
         run: |
           set -euo pipefail
@@ -48,14 +54,20 @@ jobs:
             echo "Experimental source-only safety update, commit ${GITHUB_SHA}."
             echo
             echo "Pure Kotlin safety policy tests: ${TEST_OUTCOME}."
-            echo "NO APK is attached. No Galaxy device has been validated for Super Sticky partition allocation."
+            echo "APK build: ${APK_OUTCOME}. No Galaxy device has been validated for Super Sticky partition allocation."
+            echo "If an APK is attached, it is an UNSIGNED-HARDWARE-VERIFICATION debug build for experimental testing, not a verified safe install."
             echo "Guest-system persistence across a /data-only factory reset is a design target, not an implemented or guaranteed feature."
             echo "Super Sticky remains READ-ONLY. Do not use this source release as a flashable or installable package."
             echo
             echo "Changes: tighter AOSP DSU status parsing, raw ext4/EROFS input recognition, and documented factory reset boundaries."
           } > safety-release-notes.md
+          apk_args=()
+          if [ "$APK_OUTCOME" = "success" ]; then
+            while IFS= read -r -d '' path; do apk_args+=("$path"); done < <(find app-android/app/build/outputs/apk/full/debug -maxdepth 1 -name '*.apk' -type f -print0 2>/dev/null)
+          fi
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --notes-file safety-release-notes.md
+            if [ "${#apk_args[@]}" -gt 0 ]; then gh release upload "$tag" "${apk_args[@]}" --clobber; fi
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "TwiceOS safety source ${GITHUB_SHA:0:12}" --notes-file safety-release-notes.md
+            gh release create "$tag" "${apk_args[@]}" --target "$GITHUB_SHA" --prerelease --title "TwiceOS experimental ${GITHUB_SHA:0:12}" --notes-file safety-release-notes.md
           fi
