@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""No hardware required. Super-partition tools are mocked at the process boundary."""
+import importlib.util
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+SOURCE = Path(__file__).with_name("super-sticky-offline.py")
+spec = importlib.util.spec_from_file_location("super_sticky_offline", SOURCE)
+module = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = module
+spec.loader.exec_module(module)
+
+
+def sample(size=8 * 1024**3):
+    return {"enabled": True, "super_device": {"total_size": str(size), "used_size": str(4 * 1024**3)},
+            "block_devices": [{"name": "super", "size": str(size)}],
+            "groups": [{"name": "main", "maximum_size": str(7 * 1024**3)}],
+            "partitions": [{"name": "system", "group_name": "main", "is_dynamic": True,
+                            "size": str(3 * 1024**3)}]}
+
+
+class OfflineProvisionTests(unittest.TestCase):
+    def test_rejects_duplicate_and_unknown_group(self):
+        d = sample()
+        with mock.patch.object(module, "run_tool", return_value=json.dumps(d)):
+            parsed = module.metadata(Path("fake"))
+        self.assertEqual(parsed["occupied"]["main"], 3 * 1024**3)
+        d["partitions"].append(d["partitions"][0].copy())
+        with mock.patch.object(module, "run_tool", return_value=json.dumps(d)):
+            with self.assertRaisesRegex(module.ProvisionError, "Duplicate"):
+                module.metadata(Path("fake"))
+        d["partitions"][1]["name"] = "vendor"
+        d["partitions"][1]["group_name"] = "ghost"
+        with mock.patch.object(module, "run_tool", return_value=json.dumps(d)):
+            with self.assertRaisesRegex(module.ProvisionError, "ungrouped"):
+                module.metadata(Path("fake"))
+
+    def test_never_accepts_multi_slot_or_virtual_ab(self):
+        for slots, flags in [("2", "none"), ("1", "virtual_ab_device"), ("3", "none")]:
+            with mock.patch.object(module, "run_tool",
+                                   return_value="Metadata slot count: " + slots +
+                                   "\nHeader flags: " + flags + "\n"):
+                with self.assertRaises(module.ProvisionError):
+                    module.geometry(Path("fake"))
+        with mock.patch.object(module, "run_tool",
+                               return_value="Metadata slot count: 1\nHeader flags: none\n"):
+            self.assertTrue(module.geometry(Path("fake")))
+
+    def test_rejects_wrong_sizes_and_metadata_ambiguity(self):
+        for key, bad in [("total_size", "-1"), ("used_size", "999999999999999999999"),
+                         ("total_size", 0)]:
+            d = sample()
+            d["super_device"][key] = bad
+            with mock.patch.object(module, "run_tool", return_value=json.dumps(d)):
+                with self.assertRaises(module.ProvisionError):
+                    module.metadata(Path("fake"))
+        d = sample()
+        d["block_devices"].append(d["block_devices"][0].copy())
+        with mock.patch.object(module, "run_tool", return_value=json.dumps(d)):
+            with self.assertRaisesRegex(module.ProvisionError, "Split"):
+                module.metadata(Path("fake"))
+
+    def test_plan_refuses_truncated_source_and_missing_reserve(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, guest = root / "super.img", root / "system.img"
+            source.write_bytes(b"\0" * 4096)
+            data = bytearray(4096)
+            data[1080:1082] = b"\x53\xef"
+            guest.write_bytes(data)
+            with mock.patch.object(module, "run_tool", side_effect=lambda *args: (
+                    "Metadata slot count: 1\nHeader flags: none\n" if "--json" not in args
+                    else json.dumps(sample()))):
+                with self.assertRaisesRegex(module.ProvisionError, "full raw super"):
+                    module.plan(source, guest, "main")
+                with self.assertRaisesRegex(module.ProvisionError, "Reserve"):
+                    module.plan(source, guest, "main", 1)
+
+    def test_refuses_block_devices_and_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p = root / "source"
+            p.symlink_to("/dev/null")
+            with self.assertRaisesRegex(module.ProvisionError, "symlink"):
+                module.regular_file(p, "test")
+            with self.assertRaisesRegex(module.ProvisionError, "regular offline"):
+                module.regular_file(Path("/dev/null"), "test")
+
+    def test_host_partitions_must_be_bit_exact_after_assembly(self):
+        d = sample()
+        after = sample()
+        after["partitions"].append({"name": module.GUEST, "group_name": "main",
+                                    "size": "4096", "is_dynamic": True})
+        after["super_device"]["used_size"] = str(4 * 1024**3 + 4096)
+        with mock.patch.object(module, "metadata", side_effect=[d, after]):
+            # Metadata and extraction both checked; mismatched host hashes are fatal.
+            with mock.patch.object(module, "geometry"):
+                with mock.patch.object(module, "unpack", side_effect=[
+                        {"system": {"size": 100, "sha256": "a" * 64}},
+                        {"system": {"size": 100, "sha256": "b" * 64},
+                         module.GUEST: {"size": 4096, "sha256": "c" * 64}}
+                ]):
+                    with self.assertRaisesRegex(module.ProvisionError, "content changed"):
+                        module.verify_repack(Path("old"), Path("new"),
+                                             {"size": 4096, "sha256": "c" * 64}, "main")
+
+    def test_repack_requires_guest_bytes_exactly_equal(self):
+        before = sample()
+        after = sample()
+        after["partitions"] = list(after["partitions"]) + [
+            {"name": module.GUEST, "group_name": "main", "size": 8192, "is_dynamic": True}]
+        original = {"system": {"size": 100, "sha256": "a" * 64}}
+        changed = dict(original)
+        changed[module.GUEST] = {"size": 8192, "sha256": "b" * 64}
+        with mock.patch.object(module, "metadata", side_effect=[before, after]), \
+             mock.patch.object(module, "geometry"), \
+             mock.patch.object(module, "unpack", side_effect=[original, changed]):
+            with self.assertRaisesRegex(module.ProvisionError, "Retained guest"):
+                module.verify_repack(Path("old"), Path("new"),
+                                     {"size": 4096, "sha256": "b" * 64}, "main")
+
+
+if __name__ == "__main__":
+    unittest.main()

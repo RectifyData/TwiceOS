@@ -1,0 +1,21 @@
+name: Super Sticky offline validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/super-sticky-offline.py"
+      - "scripts/test-super-sticky-offline.py"
+      - "docs/super-sticky-offline.md"
+      - ".github/workflows/super-sticky-offline.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-offline-provision:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run offline provisioner unit tests
+        run: python3 -m unittest discover -s scripts -p 'test-super-sticky-offline.py' -v
+      - name: Compile offline provisioner
+        run: python3 -m py_compile scripts/super-sticky-offline.py
