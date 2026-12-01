@@ -173,7 +173,7 @@ class SuperStickyFragment : InsetPreferenceFragment() {
             ?: error("Partition inventory missing; guest retention could not be checked.")
         var detected: SuperStickyPolicy.DetectedGuest? = null
         for (index in 0 until partitions.length()) {
-            val part = partitions.optJSONObject(index) ?: continue
+            val part = partitions.optJSONObject(index) ?: error("Invalid partition entry.")
             if (part.optString("name") != SuperStickyPolicy.GUEST_PARTITION_NAME) continue
             check(part.optBoolean("isDynamic", part.optBoolean("is_dynamic", false))) {
                 "Guest name appears outside dynamic partitions; cannot recognise."
@@ -184,6 +184,12 @@ class SuperStickyFragment : InsetPreferenceFragment() {
             detected = SuperStickyPolicy.detectGuest(
                 part.optString("name"), text("size", "size"), text("group_name", "groupName")
             ) ?: error("Malformed retained guest metadata.")
+            check(detected.bytes <= capacity.used) { "Guest size exceeds reported used space." }
+            val groups = json.optJSONArray("groups") ?: error("Partition groups unavailable.")
+            val groupName = detected.group
+            check((0 until groups.length()).count {
+                groups.optJSONObject(it)?.optString("name") == groupName
+            } == 1) { "Guest partition group is missing or ambiguous." }
         }
         return SuperScan(capacity, detected)
     }
