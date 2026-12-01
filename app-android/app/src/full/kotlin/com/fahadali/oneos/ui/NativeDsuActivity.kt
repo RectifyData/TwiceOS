@@ -53,8 +53,8 @@ class NativeDsuFragment : InsetPreferenceFragment() {
                 if (icon != 0) setIcon(icon)
                 isSelectable = click != null
                 if (click != null) {
-                    isEnabled = !busy && !NativeDsuLock.busy
-                    setOnPreferenceClickListener { if (!busy && !NativeDsuLock.busy) click(); true }
+                    isEnabled = !busy
+                    setOnPreferenceClickListener { if (!busy) click(); true }
                 }
             })
         }
@@ -125,7 +125,12 @@ class NativeDsuFragment : InsetPreferenceFragment() {
     }
 
     private fun runJob(work: () -> String) {
-        if (busy || !NativeDsuLock.tryAcquire()) return
+        if (busy) return
+        if (!NativeDsuLock.tryAcquire()) {
+            message = "Another TwiceOS operation is active."
+            onCreatePreferences(null, null)
+            return
+        }
         val host = requireActivity()
         busy = true
         message = "Working… Keep TwiceOS open."

@@ -31,6 +31,7 @@
             android:exported="false" />
         <activity android:name=".ui.NativeDsuActivity" android:exported="false" />
         <activity android:name=".ui.SuperStickyActivity" android:exported="false" />
+        <activity android:name=".ui.StickySettingsActivity" android:exported="false" />
         <!-- Direct guest entry bypasses host-only OneOS onboarding. No intent can trigger a root action. -->
         <activity-alias android:name=".StickyModeLauncher" android:targetActivity=".ui.NativeDsuActivity"
             android:label="TwiceOS Sticky Mode" android:exported="true">
