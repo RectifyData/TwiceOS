@@ -22,6 +22,7 @@ import com.fahadali.oneos.session.LogJob
 import com.fahadali.oneos.session.OldStagesJob
 import com.fahadali.oneos.session.NativeDsuLock
 import java.io.File
+import java.io.DataInputStream
 import java.io.PushbackInputStream
 import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
@@ -223,7 +224,7 @@ class NativeDsuFragment : InsetPreferenceFragment() {
             }
             check(bytes > 4096 && bytes % 4096 == 0L) { "Expected aligned raw system image." }
             val firstBlock = ByteArray(4096)
-            temp.inputStream().use { check(it.read(firstBlock) == firstBlock.size) }
+            DataInputStream(temp.inputStream()).use { it.readFully(firstBlock) }
             val filesystem = NativeBootPolicy.rawFilesystem(firstBlock)
                 ?: error("Not a recognised raw ext4/EROFS system image. Convert sparse images first.")
             check(app.cacheDir.usableSpace > bytes + userdata + 512L * 1024 * 1024) { "Insufficient space for DSU allocation." }

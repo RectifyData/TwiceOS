@@ -170,10 +170,14 @@ class SuperStickyFragment : InsetPreferenceFragment() {
         val capacity = SuperStickyPolicy.capacity(value("total_size", "totalSize"), value("used_size", "usedSize"))
             ?: error("Incomplete or inconsistent super capacity.")
         val partitions = json.optJSONArray("partitions")
+            ?: error("Partition inventory missing; guest retention could not be checked.")
         var detected: SuperStickyPolicy.DetectedGuest? = null
-        if (partitions != null) for (index in 0 until partitions.length()) {
+        for (index in 0 until partitions.length()) {
             val part = partitions.optJSONObject(index) ?: continue
             if (part.optString("name") != SuperStickyPolicy.GUEST_PARTITION_NAME) continue
+            check(part.optBoolean("isDynamic", part.optBoolean("is_dynamic", false))) {
+                "Guest name appears outside dynamic partitions; cannot recognise."
+            }
             check(detected == null) { "Duplicate guest partition metadata: unsafe to recognise." }
             fun text(snake: String, camel: String): String =
                 part.optString(if (part.has(snake)) snake else camel, "")
