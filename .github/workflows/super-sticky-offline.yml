@@ -16,6 +16,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run offline provisioner unit tests
-        run: python3 -m unittest discover -s scripts -p 'test-super-sticky-offline.py' -v
+        run: python3 scripts/test-super-sticky-offline.py -v
       - name: Compile offline provisioner
         run: python3 -m py_compile scripts/super-sticky-offline.py
