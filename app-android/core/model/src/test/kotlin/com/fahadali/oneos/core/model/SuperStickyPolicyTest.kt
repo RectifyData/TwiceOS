@@ -46,6 +46,15 @@ class SuperStickyPolicyTest {
         assertNull(SuperStickyPolicy.verifiedCatalogImage(pinned.rawBytes, pinned.rawSha256, emptyList()))
     }
 
+    @Test fun slotSuffixIsRestrictedToKnownAospValues() {
+        assertEquals("/dev/block/mapper/twiceos_guest", SuperStickyPolicy.mappedGuestPath(""))
+        assertEquals("/dev/block/mapper/twiceos_guest_a", SuperStickyPolicy.mappedGuestPath("_a"))
+        assertEquals("/dev/block/mapper/twiceos_guest_b", SuperStickyPolicy.mappedGuestPath("_b"))
+        assertNull(SuperStickyPolicy.mappedGuestPath(null))
+        assertNull(SuperStickyPolicy.mappedGuestPath("_c"))
+        assertNull(SuperStickyPolicy.mappedGuestPath("../system"))
+    }
+
     @Test fun blockHashRejectsForeignOrAmbiguousOutput() {
         val d = "/dev/block/mapper/twiceos_guest"
         val sha = "a".repeat(64)

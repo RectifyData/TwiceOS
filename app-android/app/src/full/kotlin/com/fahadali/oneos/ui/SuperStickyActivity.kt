@@ -208,12 +208,19 @@ class SuperStickyFragment : InsetPreferenceFragment() {
                     check(fresh == guest) { "Guest partition size or group changed; re-scan." }
                     val eligible = freshProfile.images().filter { it.rawBytes == guest.bytes }
                     check(eligible.isNotEmpty()) { "No pinned guest image has this exact partition size." }
-                    val path = "/dev/block/mapper/" + SuperStickyPolicy.GUEST_PARTITION_NAME
+                    val suffixOutput = StringBuilder()
+                    val suffixEnd = RootShell("/system/bin/getprop ro.boot.slot_suffix").run(
+                        null, { line -> if (suffixOutput.length < 128) suffixOutput.append(line) },
+                        { 15_000L }, 30_000L,
+                    )
+                    check(suffixEnd.exitCode == 0 && suffixEnd.error == null && !suffixEnd.killed &&
+                        !suffixEnd.cancelled) { "Could not determine current logical partition slot." }
+                    val path = SuperStickyPolicy.mappedGuestPath(suffixOutput.toString().trim())
+                        ?: error("Unknown slot suffix: refused to read a block device.")
                     val result = StringBuilder()
                     var overflow = false
                     val end = RootShell(
-                        "/system/bin/sh -c 'test -b /dev/block/mapper/twiceos_guest && " +
-                            "/system/bin/sha256sum /dev/block/mapper/twiceos_guest'"
+                        "/system/bin/sh -c 'test -b $path && /system/bin/sha256sum $path'"
                     ).run(null, { line ->
                         if (result.length + line.length + 1 < 4096) result.append(line).append('\n')
                         else overflow = true

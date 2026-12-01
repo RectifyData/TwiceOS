@@ -21,6 +21,12 @@ object SuperStickyPolicy {
 
     private val SHA256 = Regex("[0-9a-fA-F]{64}")
 
+    /** A/B metadata names are unsuffixed in lpdump JSON, unlike mapper nodes. */
+    fun mappedGuestPath(slotSuffix: String?): String? {
+        if (slotSuffix !in listOf("", "_a", "_b")) return null
+        return "/dev/block/mapper/" + GUEST_PARTITION_NAME + slotSuffix
+    }
+
     /**
      * After /data was erased, authenticate a previously reserved system image
      * against the *pinned* raw-byte SHA-256 and length from this app's catalogue.
