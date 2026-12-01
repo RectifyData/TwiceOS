@@ -91,11 +91,11 @@ class OfflineProvisionTests(unittest.TestCase):
                 module.regular_file(Path("/dev/null"), "test")
 
     def test_host_partitions_must_be_bit_exact_after_assembly(self):
-        d = sample()
-        after = sample()
-        after["partitions"].append({"name": module.GUEST, "group_name": "main",
-                                    "size": "4096", "is_dynamic": True})
-        after["super_device"]["used_size"] = str(4 * 1024**3 + 4096)
+        d = {"total": 8 * 1024**3, "groups": {"main": 7 * 1024**3},
+             "partitions": {"system": {"size": 3 * 1024**3, "group": "main"}}}
+        after = {"total": d["total"], "groups": dict(d["groups"]),
+                 "partitions": {**d["partitions"],
+                                module.GUEST: {"size": 4096, "group": "main"}}}
         with mock.patch.object(module, "metadata", side_effect=[d, after]):
             # Metadata and extraction both checked; mismatched host hashes are fatal.
             with mock.patch.object(module, "geometry"):
@@ -109,10 +109,11 @@ class OfflineProvisionTests(unittest.TestCase):
                                              {"size": 4096, "sha256": "c" * 64}, "main")
 
     def test_repack_requires_guest_bytes_exactly_equal(self):
-        before = sample()
-        after = sample()
-        after["partitions"] = list(after["partitions"]) + [
-            {"name": module.GUEST, "group_name": "main", "size": 8192, "is_dynamic": True}]
+        before = {"total": 8 * 1024**3, "groups": {"main": 7 * 1024**3},
+                  "partitions": {"system": {"size": 3 * 1024**3, "group": "main"}}}
+        after = {"total": before["total"], "groups": dict(before["groups"]),
+                 "partitions": {**before["partitions"],
+                                module.GUEST: {"size": 8192, "group": "main"}}}
         original = {"system": {"size": 100, "sha256": "a" * 64}}
         changed = dict(original)
         changed[module.GUEST] = {"size": 8192, "sha256": "b" * 64}
