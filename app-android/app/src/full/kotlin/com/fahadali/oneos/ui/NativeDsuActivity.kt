@@ -4,11 +4,12 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.Fragment
+import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
+import android.content.Context
+import com.fahadali.oneos.R
+import dev.oneuiproject.oneui.R as OuiIcons
 import androidx.appcompat.app.AlertDialog
 import com.fahadali.oneos.core.model.NativeBootPolicy
 import com.fahadali.oneos.core.root.RootShell
@@ -26,49 +27,66 @@ import java.util.zip.GZIPInputStream
 import kotlin.concurrent.thread
 
 /** Experimental native DSU screen. Never writes physical partitions. */
-class NativeDsuActivity : AppCompatActivity() {
-    private lateinit var statusText: TextView
-    private lateinit var buttons: List<Button>
+class NativeDsuActivity : ToolbarActivity() {
+    override val screenTitle: CharSequence get() = "DSU Sticky"
+    override val preferenceInsets = true
+    override val layoutRes: Int get() = R.layout.activity_systems
+    override fun createFragment(): Fragment = NativeDsuFragment()
+}
+
+class NativeDsuFragment : InsetPreferenceFragment() {
+    private lateinit var app: Context
+    private var message = "No status check performed."
     private var busy = false
     private val maxImage = 64L shl 30
     private val userdata = 8L shl 30
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        title = "DSU Sticky"
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = (16 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
+    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        app = requireContext().applicationContext
+        val ctx = preferenceManager.context
+        val screen = preferenceManager.createPreferenceScreen(ctx)
+        fun group(title: String) = PreferenceCategory(ctx).apply { this.title = title; screen.addPreference(this) }
+        fun row(group: PreferenceCategory, key: String, label: String, detail: String?, icon: Int, click: (() -> Unit)? = null) {
+            group.addPreference(Preference(ctx).apply {
+                this.key = key; title = label; summary = detail
+                isIconSpaceReserved = icon != 0
+                if (icon != 0) setIcon(icon)
+                isSelectable = click != null
+                if (click != null) {
+                    isEnabled = !busy && !NativeDsuLock.busy
+                    setOnPreferenceClickListener { if (!busy && !NativeDsuLock.busy) click(); true }
+                }
+            })
         }
-        statusText = TextView(this).apply { text = "Experimental • Native DSU only. Back up your device first. Existing OneOS images and raw/gzip GSIs may not boot natively." }
-        column.addView(statusText)
-        fun button(label: String, click: () -> Unit) = Button(this).apply {
-            text = label
-            setOnClickListener { if (!busy) click() }
-            column.addView(this)
+        val status = group("Experimental")
+        row(status, "info", "Native DSU only", "Back up your device first. Existing OneOS images and imported GSIs may not boot natively.", OuiIcons.drawable.ic_oui_lock)
+        row(status, "status", "Check DSU status", message, OuiIcons.drawable.ic_oui_refresh) { runJob { command("status") } }
+        val boot = group("Guest system")
+        row(boot, "install", "Install raw / gzip image", "One-shot boot by default", OuiIcons.drawable.ic_oui_folder_open) {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/octet-stream"
+            }, 41)
         }
-        buttons = listOf(
-            button("Check DSU status") { runJob { command("status") } },
-            button("Install raw / gzip image (one-shot)") {
-                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "application/octet-stream"
-                }, 41)
-            },
-            button("Enable one-shot") { confirm("Enable one-shot", "Use the installed guest at the next restart.") { change("enable -s", false) } },
-            button("Make guest the default (DSU Sticky)") { confirmSticky() },
-            button("Return to One UI") { confirm("Return to One UI", "Disable the guest for future boots, retaining its apps and data. Restart manually after success.") { change("disable", true) } },
-            button("Return to One UI and restart") { confirm("Return and restart", "Save your work. TwiceOS will verify that DSU is disabled before restarting.") { change("disable", true, reboot = true) } },
-            button("Restart into enabled guest") { confirm("Restart", "Save your work before restarting.") { rebootGuest() } }
-        )
-        setContentView(ScrollView(this).apply { addView(column) })
+        row(boot, "once", "Enable one-shot", null, 0) { confirm("Enable one-shot", "Use the installed guest at the next restart.") { change("enable -s", false) } }
+        row(boot, "sticky", "Make guest the default", "DSU Sticky", 0) { confirmSticky() }
+        row(boot, "restart", "Restart into enabled guest", null, OuiIcons.drawable.ic_oui_refresh) { confirm("Restart", "Save your work before restarting.") { rebootGuest() } }
+        val back = group("Return to One UI")
+        row(back, "disable", "Return to One UI", "Retain guest apps and data", 0) { confirm("Return to One UI", "Disable the guest for future boots, retaining its apps and data. Restart manually after success.") { change("disable", true) } }
+        row(back, "return", "Return to One UI and restart", null, OuiIcons.drawable.ic_oui_refresh) { confirm("Return and restart", "Save your work. TwiceOS will verify that DSU is disabled before restarting.") { change("disable", true, reboot = true) } }
+        screen.addBottomInset()
+        preferenceScreen = screen
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!busy && isAdded) onCreatePreferences(null, null)
     }
 
     private fun confirmSticky() {
         val checks = arrayOf("Guest reached its home screen", "Calls, connectivity and storage tested", "Return controls accessible and backup available")
         val done = BooleanArray(checks.size)
-        val dialog = AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(requireContext())
             .setTitle("Make guest the default")
             .setMultiChoiceItems(checks, done) { d, i, checked ->
                 done[i] = checked
@@ -90,7 +108,7 @@ class NativeDsuActivity : AppCompatActivity() {
     }
 
     private fun confirm(title: String, message: String, action: () -> Unit) {
-        AlertDialog.Builder(this).setTitle(title).setMessage(message)
+        AlertDialog.Builder(requireContext()).setTitle(title).setMessage(message)
             .setPositiveButton(android.R.string.ok) { _, _ -> action() }
             .setNegativeButton(android.R.string.cancel, null).show()
     }
@@ -108,18 +126,20 @@ class NativeDsuActivity : AppCompatActivity() {
 
     private fun runJob(work: () -> String) {
         if (busy || !NativeDsuLock.tryAcquire()) return
+        val host = requireActivity()
         busy = true
-        buttons.forEach { it.isEnabled = false }
-        statusText.text = "Working… Keep TwiceOS open."
+        message = "Working… Keep TwiceOS open."
+        onCreatePreferences(null, null)
         thread(name = "twiceos-native-dsu") {
-            val message = runCatching(work).getOrElse { "Failed: ${it.message ?: it.javaClass.simpleName}" }
-            NativeDsuLock.release()
-            runOnUiThread {
-                if (!isDestroyed) {
-                    busy = false
-                    buttons.forEach { it.isEnabled = true }
-                    statusText.text = message
-                }
+            val result = try {
+                runCatching(work).getOrElse { "Failed: " + (it.message ?: it.javaClass.simpleName) }
+            } finally {
+                NativeDsuLock.release()
+            }
+            host.runOnUiThread {
+                busy = false
+                message = result
+                if (isAdded && !host.isDestroyed) onCreatePreferences(null, null)
             }
         }
     }
@@ -142,7 +162,7 @@ class NativeDsuActivity : AppCompatActivity() {
 
     private fun checkIdleHost() {
         check(!LaunchJob.state.busy && !PrepareJob.state.busy && !RemoveJob.state.busy && !StageCheck.state.busy && !LogJob.state.busy && !OldStagesJob.state.busy) { "Another TwiceOS job is running." }
-        val stage = StageCheck.readStatus(applicationContext)
+        val stage = StageCheck.readStatus(app)
         check(stage.complete && !stage.sessionActive) { "Legacy session is active or could not be checked." }
     }
 
@@ -170,11 +190,11 @@ class NativeDsuActivity : AppCompatActivity() {
         checkIdleHost()
         val before = NativeBootPolicy.parseStatus(command("status")) ?: error("Unknown DSU state")
         check(!before.installed && !before.running && !before.enabled) { "An existing DSU must be removed through Android's DSU controls first." }
-        val temp = File.createTempFile("twiceos-dsu-", ".img", cacheDir)
+        val temp = File.createTempFile("twiceos-dsu-", ".img", app.cacheDir)
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             var bytes = 0L
-            val source = contentResolver.openInputStream(uri) ?: error("Cannot open file")
+            val source = app.contentResolver.openInputStream(uri) ?: error("Cannot open file")
             PushbackInputStream(source, 2).use { input ->
                 val a = input.read(); val b = input.read()
                 check(a >= 0 && b >= 0) { "Empty image" }
@@ -187,7 +207,7 @@ class NativeDsuActivity : AppCompatActivity() {
                             val n = data.read(buffer)
                             if (n < 0) break
                             bytes += n
-                            check(bytes <= maxImage && cacheDir.usableSpace > userdata + 512L * 1024 * 1024) { "Insufficient storage or oversized image" }
+                            check(bytes <= maxImage && app.cacheDir.usableSpace > userdata + 512L * 1024 * 1024) { "Insufficient storage or oversized image" }
                             digest.update(buffer, 0, n)
                             out.write(buffer, 0, n)
                         }
@@ -198,7 +218,7 @@ class NativeDsuActivity : AppCompatActivity() {
             val header = ByteArray(4)
             temp.inputStream().use { check(it.read(header) == 4) }
             check(!header.contentEquals(byteArrayOf(0x3a, 0xff.toByte(), 0x26, 0xed.toByte()))) { "Convert sparse images to raw first." }
-            check(cacheDir.usableSpace > bytes + userdata + 512L * 1024 * 1024) { "Insufficient space for DSU allocation." }
+            check(app.cacheDir.usableSpace > bytes + userdata + 512L * 1024 * 1024) { "Insufficient space for DSU allocation." }
             val hash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
             val image = NativeBootPolicy.catalogImage(hash, bytes)
             checkIdleHost()

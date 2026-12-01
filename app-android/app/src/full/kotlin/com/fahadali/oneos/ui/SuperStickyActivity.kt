@@ -2,72 +2,139 @@ package com.fahadali.oneos.ui
 
 import android.os.Build
 import android.os.Bundle
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.Fragment
+import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
+import com.fahadali.oneos.core.model.Images
+import com.fahadali.oneos.core.model.Profiles
 import com.fahadali.oneos.core.model.SuperStickyPolicy
 import com.fahadali.oneos.core.root.RootShell
 import com.fahadali.oneos.session.NativeDsuLock
+import com.fahadali.oneos.session.StageCheck
+import com.fahadali.oneos.session.LaunchJob
+import com.fahadali.oneos.session.PrepareJob
+import com.fahadali.oneos.session.RemoveJob
+import com.fahadali.oneos.session.LogJob
+import com.fahadali.oneos.session.OldStagesJob
 import org.json.JSONObject
 import java.util.Locale
 import kotlin.concurrent.thread
+import dev.oneuiproject.oneui.R as OuiIcons
+import com.fahadali.oneos.R
 
-/** Read-only research screen. No partition writer or allocator exists. */
-class SuperStickyActivity : AppCompatActivity() {
-    private lateinit var result: TextView
-    private lateinit var scan: Button
+/** Super Sticky uses the same SESL toolbar and preference components as Advanced. */
+class SuperStickyActivity : ToolbarActivity() {
+    override val screenTitle: CharSequence get() = "Super Sticky"
+    override val preferenceInsets = true
+    override val layoutRes: Int get() = R.layout.activity_systems
+    override fun createFragment(): Fragment = SuperStickyFragment()
+}
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        title = "Super Sticky"
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = (16 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
+class SuperStickyFragment : InsetPreferenceFragment() {
+    private var scanning = false
+    private var report: Report? = null
+    private var message = "No scan performed."
+
+    private data class Candidate(val name: String, val bytes: Long, val tested: Boolean)
+    private data class Report(val profile: String, val capacity: SuperStickyPolicy.Capacity, val candidates: List<Candidate>)
+
+    override fun onCreatePreferences(state: Bundle?, rootKey: String?) {
+        val ctx = preferenceManager.context
+        val screen = preferenceManager.createPreferenceScreen(ctx)
+        fun group(title: String) = PreferenceCategory(ctx).apply { this.title = title; screen.addPreference(this) }
+        fun info(g: PreferenceCategory, k: String, t: String, s: String, icon: Int = 0) {
+            g.addPreference(Preference(ctx).apply {
+                key = k; title = t; summary = s; isSelectable = false
+                isIconSpaceReserved = icon != 0
+                if (icon != 0) setIcon(icon)
+            })
         }
-        column.addView(TextView(this).apply {
-            text = "HIGH RISK • Experimental storage research\n\nThe scanner only reads Android logical partition metadata. Reported headroom is NOT safe allocation capacity. Installation is unavailable. One UI is never modified."
+        val safety = group("High risk • Experimental")
+        info(safety, "warning", "Storage feasibility only", "No partition allocation or write is enabled. One UI remains intact. Reported headroom is not safe allocation capacity.", OuiIcons.drawable.ic_oui_lock)
+        val storage = group("Internal storage")
+        storage.addPreference(Preference(ctx).apply {
+            key = "scan"; title = if (scanning) "Scanning…" else "Scan super capacity"
+            summary = "Read-only • Samsung Galaxy host"
+            setIcon(OuiIcons.drawable.ic_oui_refresh)
+            isEnabled = !scanning
+            setOnPreferenceClickListener { startScan(); true }
         })
-        scan = Button(this).apply {
-            text = "Scan super capacity (read-only)"
-            setOnClickListener { startScan() }
+        info(storage, "result", "Scan result", message)
+        report?.let { r ->
+            info(storage, "total", "Super capacity", fmt(r.capacity.total))
+            info(storage, "used", "Reported used", fmt(r.capacity.used))
+            info(storage, "free", "Reported headroom", fmt(r.capacity.reportedHeadroom))
+            val roms = group("Existing ROM catalog • " + r.profile)
+            for ((index, image) in r.candidates.withIndex()) {
+                val fit = SuperStickyPolicy.fit(r.capacity, image.bytes)
+                val status = when (fit) {
+                    SuperStickyPolicy.Fit.TOO_LARGE -> "Does not fit reported headroom"
+                    SuperStickyPolicy.Fit.ARITHMETIC_FIT -> "Arithmetic fit only — not validated"
+                    SuperStickyPolicy.Fit.INVALID -> "Unknown image size"
+                }
+                info(roms, "image_" + index, image.name, fmt(image.bytes) + " • " + status +
+                    if (image.tested) "\nOneOS runtime tested; Super Sticky untested" else "\nOneOS runtime not yet tested")
+            }
         }
-        column.addView(scan)
-        result = TextView(this).apply { text = "No scan performed." }
-        result.setTextIsSelectable(true)
-        column.addView(result)
-        setContentView(ScrollView(this).apply { addView(column) })
+        val layout = group("Intended storage layout")
+        info(layout, "system", "Guest system", "Persistent dedicated logical storage in super, if supported. Not implemented.")
+        info(layout, "data", "Shared /data capacity", "Host and guest use the same physical userdata capacity, with private application data isolated. No fixed userdata split.")
+        info(layout, "ota", "Firmware updates and reset", "No survival guarantee. Updates may overwrite or reclaim super; a factory reset erases guest userdata and Sticky configuration.")
+        screen.addBottomInset()
+        preferenceScreen = screen
     }
 
     private fun startScan() {
+        if (scanning) return
         if (!Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
-            result.text = "Only Samsung Galaxy hosts are supported. Run from One UI."
+            message = "Only Samsung Galaxy hosts are supported. Run from One UI."
+            onCreatePreferences(null, null)
             return
         }
         if (!NativeDsuLock.tryAcquire()) {
-            result.text = "Another TwiceOS operation is active. Retry when it completes."
+            message = "Another TwiceOS operation is active."
+            onCreatePreferences(null, null)
             return
         }
-        scan.isEnabled = false
-        result.text = "Reading logical partition metadata…"
+        if (LaunchJob.state.busy || PrepareJob.state.busy || RemoveJob.state.busy ||
+            StageCheck.state.busy || LogJob.state.busy || OldStagesJob.state.busy) {
+            NativeDsuLock.release()
+            message = "Another TwiceOS operation is active."
+            onCreatePreferences(null, null)
+            return
+        }
+        val app = requireContext().applicationContext
+        val host = requireActivity()
+        scanning = true
+        report = null
+        message = "Reading logical partition metadata…"
+        onCreatePreferences(null, null)
         thread(name = "twiceos-super-scan") {
-            val message = try {
-                runCatching { readCapacity() }.getOrElse { "Scan unavailable: " + (it.message ?: it.javaClass.simpleName) }
+            val outcome = try {
+                runCatching {
+                    val checked = StageCheck.runBlocking(app, StageCheck.Mode.STAGE_ONLY)
+                    check(checked.status.complete && !checked.status.sessionActive) { "Return to One UI before scanning." }
+                    val profile = Profiles.resolve(checked.facts).profile?.takeIf { it.enabled }
+                        ?: error("No enabled OneOS profile matches this Galaxy.")
+                    val cap = readCapacity()
+                    Report(profile.label, cap, profile.images().map { image ->
+                        Candidate(image.name, image.rawBytes, profile.choice(image.id)?.tested == true)
+                    })
+                }
             } finally {
                 NativeDsuLock.release()
             }
-            runOnUiThread {
-                if (!isDestroyed && !isFinishing) {
-                    result.text = message
-                    scan.isEnabled = true
-                }
+            host.runOnUiThread {
+                scanning = false
+                report = outcome.getOrNull()
+                message = outcome.fold({ "Read-only scan complete. No storage changed." },
+                    { "Scan unavailable: " + (it.message ?: it.javaClass.simpleName) })
+                if (isAdded && !host.isDestroyed) onCreatePreferences(null, null)
             }
         }
     }
 
-    private fun readCapacity(): String {
+    private fun readCapacity(): SuperStickyPolicy.Capacity {
         val output = StringBuilder()
         var truncated = false
         val end = RootShell("/system/bin/lpdump --json").run(null, { line ->
@@ -75,21 +142,19 @@ class SuperStickyActivity : AppCompatActivity() {
             else truncated = true
         }, { 30_000L }, 60_000L)
         check(end.exitCode == 0 && !end.cancelled && !end.killed && end.error == null && !truncated) {
-            "lpdump JSON unavailable, root denied or output incomplete. No capacity inferred."
+            "lpdump JSON unavailable, root denied or output incomplete."
         }
         val json = JSONObject(output.toString())
+        check(json.optBoolean("enabled", false)) { "Dynamic partition support not reported." }
         val device = json.optJSONObject("super_device") ?: json.optJSONObject("superDevice")
             ?: error("No logical partition metadata reported.")
         fun value(snake: String, camel: String): String? {
             val key = if (device.has(snake)) snake else camel
             return if (device.isNull(key)) null else device.optString(key, "").takeIf { it.isNotEmpty() }
         }
-        val capacity = SuperStickyPolicy.capacity(value("total_size", "totalSize"), value("used_size", "usedSize"))
+        return SuperStickyPolicy.capacity(value("total_size", "totalSize"), value("used_size", "usedSize"))
             ?: error("Incomplete or inconsistent super capacity.")
-        fun fmt(bytes: Long) = String.format(Locale.US, "%.2f GiB (%d bytes)", bytes / 1073741824.0, bytes)
-        return "Reported super total: " + fmt(capacity.total) +
-            "\nReported used: " + fmt(capacity.used) +
-            "\nReported headroom: " + fmt(capacity.reportedHeadroom) +
-            "\n\nThis is diagnostic only. Metadata, alignment, update reservations, other slots and snapshots may reduce available space. No allocation is authorized. Guest data and Sticky configuration remain in /data."
     }
+
+    private fun fmt(bytes: Long) = String.format(Locale.US, "%.2f GiB (%d bytes)", bytes / 1073741824.0, bytes)
 }

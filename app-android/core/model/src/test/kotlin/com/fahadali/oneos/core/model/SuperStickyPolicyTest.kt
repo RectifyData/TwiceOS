@@ -9,6 +9,14 @@ class SuperStickyPolicyTest {
         assertEquals(0L, SuperStickyPolicy.capacity("100", "100")?.reportedHeadroom)
     }
 
+    @Test fun comparesOnlyReportedHeadroom() {
+        val cap = SuperStickyPolicy.capacity("100", "60")!!
+        assertEquals(SuperStickyPolicy.Fit.ARITHMETIC_FIT, SuperStickyPolicy.fit(cap, 40))
+        assertEquals(SuperStickyPolicy.Fit.TOO_LARGE, SuperStickyPolicy.fit(cap, 41))
+        assertEquals(SuperStickyPolicy.Fit.INVALID, SuperStickyPolicy.fit(cap, 0))
+        assertEquals(SuperStickyPolicy.Fit.INVALID, SuperStickyPolicy.fit(SuperStickyPolicy.Capacity(100, 101), 1))
+    }
+
     @Test fun rejectsMissingOrInvalidMetadata() {
         for ((total, used) in listOf(null to "1", "100" to null, "0" to "0", "100" to "-1",
             "100" to "101", "1.2" to "1", "9223372036854775808" to "0")) {

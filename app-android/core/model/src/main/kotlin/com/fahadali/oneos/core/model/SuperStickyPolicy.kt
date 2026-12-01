@@ -6,6 +6,16 @@ object SuperStickyPolicy {
         val reportedHeadroom: Long get() = total - used
     }
 
+    enum class Fit { INVALID, TOO_LARGE, ARITHMETIC_FIT }
+
+    /** Size comparison alone. This can never authorize a partition change. */
+    fun fit(capacity: Capacity, rawImageBytes: Long): Fit = when {
+        capacity.total <= 0 || capacity.used < 0 || capacity.used > capacity.total ||
+            rawImageBytes <= 0 -> Fit.INVALID
+        rawImageBytes > capacity.reportedHeadroom -> Fit.TOO_LARGE
+        else -> Fit.ARITHMETIC_FIT
+    }
+
     fun capacity(total: String?, used: String?): Capacity? {
         val t = total?.toLongOrNull() ?: return null
         val u = used?.toLongOrNull() ?: return null
