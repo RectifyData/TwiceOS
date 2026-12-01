@@ -1,0 +1,61 @@
+name: TwiceOS safety prerelease
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app-android/core/model/src/main/kotlin/com/fahadali/oneos/core/model/*Sticky*"
+      - "app-android/core/model/src/main/kotlin/com/fahadali/oneos/core/model/NativeBootPolicy.kt"
+      - "app-android/core/model/src/test/kotlin/com/fahadali/oneos/core/model/*Sticky*"
+      - "app-android/core/model/src/test/kotlin/com/fahadali/oneos/core/model/NativeBootPolicyTest.kt"
+      - "app-android/app/src/full/kotlin/com/fahadali/oneos/ui/*Sticky*"
+      - "app-android/app/src/full/kotlin/com/fahadali/oneos/ui/NativeDsuActivity.kt"
+      - "docs/super-sticky.md"
+      - "docs/twiceos-native-boot-roadmap.md"
+      - ".github/workflows/twiceos-safety-release.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: twiceos-safety-release
+  cancel-in-progress: false
+jobs:
+  source-prerelease:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test pure Kotlin safety policies
+        id: policy_tests
+        continue-on-error: true
+        working-directory: app-android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :core:model:test --no-daemon --stacktrace
+      - name: Publish source-only experimental prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_OUTCOME: ${{ steps.policy_tests.outcome }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="twiceos-risk-${GITHUB_SHA:0:12}"
+          {
+            echo "Experimental source-only safety update, commit ${GITHUB_SHA}."
+            echo
+            echo "Pure Kotlin safety policy tests: ${TEST_OUTCOME}."
+            echo "NO APK is attached. No Galaxy device has been validated for Super Sticky partition allocation."
+            echo "Guest-system persistence across a /data-only factory reset is a design target, not an implemented or guaranteed feature."
+            echo "Super Sticky remains READ-ONLY. Do not use this source release as a flashable or installable package."
+            echo
+            echo "Changes: tighter AOSP DSU status parsing, raw ext4/EROFS input recognition, and documented factory reset boundaries."
+          } > safety-release-notes.md
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --notes-file safety-release-notes.md
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "TwiceOS safety source ${GITHUB_SHA:0:12}" --notes-file safety-release-notes.md
+          fi
