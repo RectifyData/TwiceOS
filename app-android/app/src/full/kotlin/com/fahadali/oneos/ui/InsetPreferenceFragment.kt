@@ -1,12 +1,15 @@
 package com.fahadali.oneos.ui
 
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
+import android.view.animation.PathInterpolator
 import androidx.appcompat.util.SeslRoundedCorner
 import androidx.preference.Preference
 import androidx.preference.SeslPreferenceCaption
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceScreen
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.RecyclerView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -38,6 +41,27 @@ abstract class InsetPreferenceFragment : PreferenceFragmentCompat() {
         val rightPadding = listView.paddingRight
         val cardBackground = listView.background
         listView.clipToPadding = false
+        (listView.itemAnimator as? DefaultItemAnimator ?: DefaultItemAnimator().also { listView.itemAnimator = it }).apply {
+            addDuration = 200L
+            removeDuration = 180L
+            moveDuration = 200L
+            changeDuration = 180L
+            supportsChangeAnimations = true
+        }
+        val animScale = runCatching {
+            Settings.Global.getFloat(requireContext().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
+        if (savedInstanceState == null && animScale > 0f) {
+            val offset = 16f * resources.displayMetrics.density
+            listView.alpha = 0f
+            listView.translationY = offset
+            listView.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(220L)
+                .setInterpolator(PathInterpolator(0.22f, 0.25f, 0f, 1f))
+                .start()
+        }
         // Keep the scrolling surface behind navigation, while allowing the last
         // row to scroll clear of gestures, buttons, and a bottom display cutout.
         // The activity handles IME height; do not add navigation padding twice.

@@ -39,6 +39,7 @@ import com.fahadali.oneos.session.GuestFeatures
 import com.fahadali.oneos.session.LaunchJob
 import com.fahadali.oneos.session.LogJob
 import com.fahadali.oneos.session.OldStagesJob
+import com.fahadali.oneos.session.OneOsStickyStore
 import com.fahadali.oneos.session.QuickSwitch
 import com.fahadali.oneos.session.Readiness
 import com.fahadali.oneos.session.PrepareJob
@@ -73,6 +74,18 @@ open class SystemsActivity : ToolbarActivity() {
             fillHorizontalPadding = false
         }
         findViewById<View>(dev.oneuiproject.oneui.design.R.id.tbl_bottom_corners).visibility = View.GONE
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (OneOsStickyStore.consumePendingFailureLogs(this)) {
+            val zip = LogJob.latestZip(this)
+            if (zip != null) {
+                startActivity(Intent(this, FindingsActivity::class.java).putExtra(FindingsActivity.EXTRA_ZIP, zip.path))
+            } else {
+                startActivity(Intent(this, LastSessionActivity::class.java))
+            }
+        }
     }
 
     override fun onActivityReenter(resultCode: Int, data: Intent?) {
@@ -487,21 +500,17 @@ class SystemsFragment : Fragment() {
             // HyperOS 4 Global (0.5.27, tested on the Galaxy A36) first, with its own artwork, on the phones that offer it.
             CatalogEntry(hyperGlobal.shortName, hyperGlobal, R.drawable.os_hyperos_global, true).takeIf { available.any { it.id == hyperGlobal.id } },
             // 0.5.42: on the tablets this is ColorOS 17 (the Pad 4 build), with ColorOS's artwork.
-            CatalogEntry(oxygen.name, oxygen, if (oxygen.id == Images.ID_OXYGEN17_PAD) R.drawable.os_coloros else R.drawable.os_oxygenos, true)
-                .takeIf { available.any { it.id == oxygen.id } },
-            // OriginOS 7 (0.4.73, experimental) only on its phones (the Snapdragon S23 to S26 series, the Exynos S24 and S24+, and Z Fold7/8).
-            CatalogEntry(origin.name, origin, R.drawable.os_originos, true).takeIf { available.any { it.id == origin.id } },
-            // LineageOS 24 (0.5.06, experimental) only on the phones that offer it.
-            CatalogEntry(lineage.name, lineage, R.drawable.os_lineage, true).takeIf { available.any { it.id == lineage.id } },
-            // PixelOS 17 (0.5.35), a custom ROM with a card and artwork of its own (not the Pixel card), only on the phones that offer it.
-            CatalogEntry(pixelOs.name, pixelOs, R.drawable.os_pixelos, true).takeIf { available.any { it.id == pixelOs.id } },
-            // One UI 9.5 (0.5.22, untested) only on the phones on One UI 9 that offer it.
-            CatalogEntry(oneui.name, oneui, R.drawable.os_oneui, true).takeIf { available.any { it.id == oneui.id } },
+            CatalogEntry(oxygen.name, oxygen, if (oxygen.id == Images.ID_OXYGEN17_PAD) R.drawable.os_coloros else R.drawable.os_oxygenos, available.any { it.id == oxygen.id }),
+            CatalogEntry(origin.name, origin, R.drawable.os_originos, available.any { it.id == origin.id }),
+            CatalogEntry(lineage.name, lineage, R.drawable.os_lineage, available.any { it.id == lineage.id }),
+            CatalogEntry(pixelOs.name, pixelOs, R.drawable.os_pixelos, available.any { it.id == pixelOs.id }),
+            CatalogEntry(oneui.name, oneui, R.drawable.os_oneui, available.any { it.id == oneui.id }),
             CatalogEntry(infinity.name, infinity, R.drawable.os_infinity, available.any { it.id == infinity.id }),
             CatalogEntry(hyper.name, hyper, R.drawable.os_hyperos, available.any { it.id == hyper.id }),
             CatalogEntry(color.name, color, R.drawable.os_coloros, available.any { it.id == color.id }),
             CatalogEntry(nothing.name, nothing, R.drawable.os_nothing, available.any { it.id == nothing.id }),
             CatalogEntry(pixel.name, pixel, R.drawable.os_pixel, available.any { it.id == pixel.id }),
+            CatalogEntry("Import custom ROM", null, R.drawable.os_lineage, true, customImport = true),
         )
 
 
@@ -582,7 +591,13 @@ class SystemsFragment : Fragment() {
         }
     }
 
-    private data class CatalogEntry(val name: String, val image: ImageRef?, val art: Int, val supported: Boolean)
+    private data class CatalogEntry(
+        val name: String,
+        val image: ImageRef?,
+        val art: Int,
+        val supported: Boolean,
+        val customImport: Boolean = false,
+    )
 
     private class CarouselHolder(val box: android.widget.FrameLayout) : androidx.recyclerview.widget.RecyclerView.ViewHolder(box)
 
@@ -616,11 +631,26 @@ class SystemsFragment : Fragment() {
         })
         badge.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_catalog_device, 0, 0, 0)
         badge.compoundDrawablePadding = dp(8)
-        // Not for this phone (0.4.43, UX audit): an Unsupported card used to run the whole setup flow and send
-        // people to a download of several GB. Its button now says so, and nothing else on it starts setup.
+        if (entry.customImport) {
+            badge.text = "Custom ROM"
+            val openImport = { startActivity(Intent(ctx, CustomRomImportActivity::class.java)) }
+            v.findViewById<Button>(R.id.systems_primary).apply {
+                text = "Import custom ROM"
+                setOnClickListener { openImport() }
+            }
+            v.setOnClickListener { openImport() }
+            v.findViewById<View>(R.id.systems_more).setOnClickListener { openImport() }
+            return v
+        }
+        // Not for this phone: show grayed out instead of hiding, and explain why on tap.
         if (image == null || !entry.supported) {
+            v.alpha = 0.45f
+            val cm = android.graphics.ColorMatrix().apply { setSaturation(0f) }
+            val paint = android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(cm) }
+            v.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
             v.findViewById<Button>(R.id.systems_primary).apply {
                 setText(R.string.catalog_not_available)
+                isEnabled = false
                 setOnClickListener { showUnsupported(entry.name) }
             }
             v.setOnClickListener { showUnsupported(entry.name) }
