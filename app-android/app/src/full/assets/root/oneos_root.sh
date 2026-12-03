@@ -134,8 +134,8 @@ SYSFS="$T/sys"
 ADB="$T/data/adb"
 
 # --- What this build stages (kept equal to the app's model by StageScriptTest) ---
-APP_PACKAGE=com.fahadali.oneos
-SPLASH_COMPONENT=com.fahadali.oneos/.ui.GapSplashActivity
+APP_PACKAGE=itz.mystic.twiceos
+SPLASH_COMPONENT=itz.mystic.twiceos/com.fahadali.oneos.ui.GapSplashActivity
 OLD_SWITCHER=com.wewaffles.onelineage
 IMAGE_SDK=37
 # Experimental tester builds only (0.5.35-oneui8test1): One UI 9.5 (oneui95-s948b, SDK 37) on a phone still on
