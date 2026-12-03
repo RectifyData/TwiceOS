@@ -1,19 +1,12 @@
-name: TwiceOS safety prerelease
+name: TwiceOS Release
 on:
   push:
     branches: [main]
     paths:
-      - "app-android/core/model/src/main/kotlin/com/fahadali/oneos/core/model/*Sticky*"
-      - "app-android/core/model/src/main/kotlin/com/fahadali/oneos/core/model/NativeBootPolicy.kt"
-      - "app-android/core/model/src/test/kotlin/com/fahadali/oneos/core/model/*Sticky*"
-      - "app-android/core/model/src/test/kotlin/com/fahadali/oneos/core/model/NativeBootPolicyTest.kt"
-      - "app-android/app/src/full/kotlin/com/fahadali/oneos/ui/*Sticky*"
-      - "app-android/app/src/full/kotlin/com/fahadali/oneos/ui/NativeDsuActivity.kt"
-      - "docs/super-sticky.md"
-      - "docs/super-sticky-offline.md"
+      - "app-android/**"
+      - "switcher/**"
       - "scripts/super-sticky-offline.py"
       - "scripts/test-super-sticky-offline.py"
-      - "docs/twiceos-native-boot-roadmap.md"
       - ".github/workflows/twiceos-safety-release.yml"
   workflow_dispatch:
 permissions:
