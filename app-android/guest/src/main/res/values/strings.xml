@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- OneOS inside the guest (GuestReturn.dc.html). Fixed text names no guest
+<!-- TwiceOS inside the guest (GuestReturn.dc.html). Fixed text names no guest
      system: %1$s in title_in is the guest image's own name (GuestName). -->
 <resources>
-    <string name="app_name">OneOS</string>
+    <string name="app_name">TwiceOS</string>
 
     <string name="title_in">You\'re in %1$s</string>
     <!-- No friendly name in the guest's own build.prop files. -->
     <string name="title_in_other">You\'re in the other system</string>
-    <string name="body">through OneOS. One UI is waiting for you, unchanged.</string>
+    <string name="body">through TwiceOS. One UI is waiting for you, unchanged.</string>
 
     <string name="back">Back to One UI</string>
     <!-- True for the reboot return (ONEOS_RETURN_MODE=reboot, the only mode the session takes today). -->
@@ -18,8 +18,8 @@
     <string name="confirm_return">Return</string>
 
     <string name="status_returning">Returning to One UI…</string>
-    <string name="status_no_answer">OneOS has not answered yet. If nothing happens within a minute, hold Volume Up and Volume Down together for 3 seconds.</string>
-    <string name="status_failed">Could not ask OneOS to return (%1$s). Hold Volume Up and Volume Down together for 3 seconds.</string>
+    <string name="status_no_answer">TwiceOS has not answered yet. If nothing happens within a minute, hold Volume Up and Volume Down together for 3 seconds.</string>
+    <string name="status_failed">Could not ask TwiceOS to return (%1$s). Hold Volume Up and Volume Down together for 3 seconds.</string>
 
     <string name="ways_title">Other ways back</string>
     <string name="way_tile_title">Quick Settings tile</string>
@@ -31,11 +31,11 @@
     <string name="way_keys_title">Volume Up + Volume Down</string>
     <string name="way_keys_summary">Hold both for 3 seconds</string>
 
-    <!-- How's it going? (0.4.30): the checklist kept for Send to the OneOS team. -->
+    <!-- How's it going? (0.4.30): the checklist kept for Send to the TwiceOS team. -->
     <string name="checklist_open">How\'s it going?</string>
-    <string name="checklist_open_caption">Tick what works while you try it. OneOS sends it with the logs when you\'re back in One UI.</string>
+    <string name="checklist_open_caption">Tick what works while you try it. TwiceOS sends it with the logs when you\'re back in One UI.</string>
     <string name="checklist_title">How\'s it going?</string>
-    <string name="checklist_intro">Tick what works and what has problems while you try it. Nothing is sent from here: back in One UI, OneOS opens with Welcome back; tap Send report there (or Settings › Last session). Your answers are filled in there.</string>
+    <string name="checklist_intro">Tick what works and what has problems while you try it. Nothing is sent from here: back in One UI, TwiceOS opens with Welcome back; tap Send report there (or Settings › Last session). Your answers are filled in there.</string>
     <string name="checklist_note">Note for the team</string>
     <string name="checklist_note_hint">Optional: what happened, in a few words</string>
     <string name="checklist_saved">Saved as you go.</string>
@@ -61,11 +61,11 @@
     <string name="bring_entry_summary">Copy an app you use on One UI, signed in</string>
     <string name="bring_title">Bring apps from One UI</string>
     <string name="bring_intro">Tap an app to copy it, with its login, from One UI. One UI is not changed.</string>
-    <string name="bring_no_catalog">Start this system from the OneOS app on One UI to see your apps here.</string>
-    <string name="bring_none">Every app OneOS offered from One UI is already installed here.</string>
+    <string name="bring_no_catalog">Start this system from the TwiceOS app on One UI to see your apps here.</string>
+    <string name="bring_none">Every app TwiceOS offered from One UI is already installed here.</string>
     <string name="bring_not_writable">This system can\'t take requests right now: /data/oneos_bring_requests isn\'t writable.</string>
     <string name="bring_reading">Reading the list of apps…</string>
-    <string name="bring_sent">Asked OneOS to copy it…</string>
+    <string name="bring_sent">Asked TwiceOS to copy it…</string>
     <string name="bring_copying">Copying from One UI…</string>
     <string name="bring_installing">Installing…</string>
     <string name="bring_ready">Ready</string>
@@ -74,7 +74,7 @@
     <string name="bring_open">Open</string>
 
     <string name="tile_label">Back to One UI</string>
-    <string name="tile_subtitle">OneOS</string>
+    <string name="tile_subtitle">TwiceOS</string>
     <!-- 0.5.17 (owner): Record full logs from now, in the session (FullLogs). -->
     <string name="logs_title">Logs</string>
     <string name="anim_title">Performance</string>
@@ -96,7 +96,7 @@
     <string name="sound_card_summary">Dolby Atmos: %1$s · %2$s</string>
     <string name="sound_off">Off</string>
     <string name="sound_engine_title">Audio processing</string>
-    <string name="sound_engine_standby">Managed by OneOS Samsung audio pipeline</string>
+    <string name="sound_engine_standby">Managed by TwiceOS Samsung audio pipeline</string>
     <string name="sound_engine_inactive">Effects off</string>
     <string name="sound_engine_dolby">Dolby Atmos</string>
     <string name="sound_engine_soundalive">SoundAlive EQ</string>

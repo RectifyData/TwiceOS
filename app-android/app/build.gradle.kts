@@ -739,7 +739,7 @@ abstract class ProbeApkCheckTask : DefaultTask() {
                 // The strings it shows (resources.arsc, UTF-8): every root prompt names OneOS Probe.
                 // Not the dex: SwitchGates in core/model keeps OneOS's texts, and only OneOS runs it.
                 val arsc = zip.getEntry("resources.arsc")?.let { e -> zip.getInputStream(e).use { it.readBytes() }.toString(Charsets.UTF_8) }.orEmpty()
-                if (!arsc.contains("OneOS Probe")) problems += "${apk.name}: resources.arsc has no readable app_name"
+                if (!arsc.contains("TwiceOS Probe")) problems += "${apk.name}: resources.arsc has no readable app_name"
                 for (m in OTHER_APP_ROOT.findAll(arsc)) problems += "${apk.name}: a string says \"${m.value}\" (name OneOS Probe in src/probe)"
                 lines += "${apk.name} ${apk.length()} B, assets: ${assets.joinToString(" ")}"
             }
