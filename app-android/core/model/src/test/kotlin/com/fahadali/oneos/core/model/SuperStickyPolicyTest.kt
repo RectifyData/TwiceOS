@@ -71,4 +71,28 @@ class SuperStickyPolicyTest {
             assertNull(SuperStickyPolicy.capacity(total, used))
         }
     }
+
+    @Test fun formatsAndParsesSuperGuestIdStrictly() {
+        val sha = "b".repeat(64)
+        val dev = "/dev/block/mapper/twiceos_guest"
+        val formatted = SuperStickyPolicy.formatSuperGuestId(4294967296L, sha.uppercase(), dev)
+        assertEquals("4294967296 $sha $dev", formatted)
+        assertEquals(
+            SuperStickyPolicy.SuperGuestRecord(4294967296L, sha, dev),
+            SuperStickyPolicy.parseSuperGuestId(formatted!!),
+        )
+        assertNull(SuperStickyPolicy.formatSuperGuestId(5000L, sha, dev))
+        assertNull(SuperStickyPolicy.formatSuperGuestId(4096L, "short", dev))
+        assertNull(SuperStickyPolicy.formatSuperGuestId(4096L, sha, "/dev/block/mapper/system"))
+        assertNull(SuperStickyPolicy.parseSuperGuestId("4096 $sha /dev/block/mapper/system"))
+    }
+
+    @Test fun detectsGuestPropStrictly() {
+        assertTrue(SuperStickyPolicy.isRunningInGuest("1"))
+        assertTrue(SuperStickyPolicy.isRunningInGuest(" 1 \n"))
+        assertFalse(SuperStickyPolicy.isRunningInGuest("0"))
+        assertFalse(SuperStickyPolicy.isRunningInGuest(""))
+        assertFalse(SuperStickyPolicy.isRunningInGuest(null))
+        assertEquals("/data/twiceos/guest", SuperStickyPolicy.GUEST_DATA_DIR)
+    }
 }

@@ -312,27 +312,48 @@ fi
 
 mkdir -p "$ROOTFS"
 if ! mount | grep -q "$ROOTFS "; then
-    for l in $($BB losetup -a | grep "system.raw" | cut -d: -f1); do
-        $BB losetup -d "$l" 2>/dev/null || true
-    done
-    LOOP=$($BB losetup -f)
-    # OneOS: a read-only loop device. A plain one let the ro ext4 mount replay
-    # a journal into system.raw, which changes the file the app verified (its
-    # stat identity in system.raw.id, checked before every switch).
-    if ! $BB losetup -r "$LOOP" "$STAGE/system.raw"; then
-        echo "ERROR: could not attach system.raw read-only ($LOOP); not starting the guest"
-        exit 3
+    SUPER_DEV="${ONEOS_SUPER_GUEST_DEV:-}"
+    if [ -z "$SUPER_DEV" ] && [ -f "$STAGE/super_guest.id" ] && [ ! -f "$STAGE/system.raw" ]; then
+        SUPER_DEV=$(awk 'NF == 3 && ($3 == "/dev/block/mapper/twiceos_guest" || $3 == "/dev/block/mapper/twiceos_guest_a" || $3 == "/dev/block/mapper/twiceos_guest_b") { print $3 }' "$STAGE/super_guest.id" 2>/dev/null)
     fi
-    if ! loop_ro "$LOOP"; then
-        if [ "${ONEOS_APP:-0}" = 1 ]; then
-            echo "ERROR: $LOOP is not read-only after losetup -r; not starting the guest"
-            $BB losetup -d "$LOOP" 2>/dev/null
+    if [ -n "$SUPER_DEV" ]; then
+        case "$SUPER_DEV" in
+            /dev/block/mapper/twiceos_guest|/dev/block/mapper/twiceos_guest_a|/dev/block/mapper/twiceos_guest_b) ;;
+            *) echo "ERROR: refusing unapproved super guest device: $SUPER_DEV"; exit 3 ;;
+        esac
+        if [ ! -b "$SUPER_DEV" ]; then
+            echo "ERROR: super guest block device $SUPER_DEV is missing; not starting the guest"
             exit 3
         fi
-        echo "WARNING: could not confirm that $LOOP is read-only (sysfs)"
+        echo "Using super logical partition: $SUPER_DEV (read-only)"
+        if ! $BB mount -t ext4 -o ro "$SUPER_DEV" "$ROOTFS" 2>/dev/null &&
+           ! $BB mount -t erofs -o ro "$SUPER_DEV" "$ROOTFS"; then
+            echo "ERROR: could not mount $SUPER_DEV read-only (ext4/erofs); not starting the guest"
+            exit 3
+        fi
+    else
+        for l in $($BB losetup -a | grep "system.raw" | cut -d: -f1); do
+            $BB losetup -d "$l" 2>/dev/null || true
+        done
+        LOOP=$($BB losetup -f)
+        # OneOS: a read-only loop device. A plain one let the ro ext4 mount replay
+        # a journal into system.raw, which changes the file the app verified (its
+        # stat identity in system.raw.id, checked before every switch).
+        if ! $BB losetup -r "$LOOP" "$STAGE/system.raw"; then
+            echo "ERROR: could not attach system.raw read-only ($LOOP); not starting the guest"
+            exit 3
+        fi
+        if ! loop_ro "$LOOP"; then
+            if [ "${ONEOS_APP:-0}" = 1 ]; then
+                echo "ERROR: $LOOP is not read-only after losetup -r; not starting the guest"
+                $BB losetup -d "$LOOP" 2>/dev/null
+                exit 3
+            fi
+            echo "WARNING: could not confirm that $LOOP is read-only (sysfs)"
+        fi
+        echo "Using LOOP: $LOOP (read-only)"
+        $BB mount -t ext4 -o ro "$LOOP" "$ROOTFS"
     fi
-    echo "Using LOOP: $LOOP (read-only)"
-    $BB mount -t ext4 -o ro "$LOOP" "$ROOTFS"
 fi
 
 # /system_ext as its own mount (vivo OriginOS, 0.4.59). Its boot classpath has

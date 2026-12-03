@@ -167,7 +167,7 @@ if [ -d "$LEGACY_STAGE" ] && [ ! -L "$LEGACY_STAGE" ]; then
 fi
 [ -d "$STAGE" ] && [ ! -L "$STAGE" ] || refuse "$STAGE is missing or not a directory"
 root_only "$STAGE" || app_refuse "$STAGE is not root's or is writable by others ($(stat -c '%U:%G %A' "$STAGE" 2>/dev/null))"
-[ -f "$STAGE/system.raw" ] || refuse "the guest image ($STAGE/system.raw) is not staged"
+[ -f "$STAGE/system.raw" ] || [ -f "$STAGE/super_guest.id" ] || refuse "the guest image ($STAGE/system.raw or $STAGE/super_guest.id) is not staged"
 for f in oneos_switch.sh guest_prepare.sh guest_start.sh guest_props.sh return_to_oneui.sh libsec-ril-patch.sh \
          check_host_apex.sh bridges.sh fold8_coloros.sh guest_google.sh zygote_exec guards.txt services_patched.jar; do
     [ -f "$STAGE/$f" ] || refuse "$STAGE/$f is missing"
@@ -217,16 +217,37 @@ if [ "$APP" = 1 ]; then
                     refuse "$n is in $STAGE but not in files.sha256 (left from an older stage)" ;;
         esac
     done
-    # system.raw is verified once, at staging (10 GB); since then its identity
-    # must be unchanged: "<size> <sha256>" and stat dev:inode:size:mtime.
-    ID="$STAGE/system.raw.id"
-    [ ! -L "$STAGE/system.raw" ] && root_only "$STAGE/system.raw" || refuse "system.raw is a link, or not root's"
-    [ -f "$ID" ] && root_only "$ID" || refuse "system.raw.id is missing, or not root's"
-    ID_STAT=$(tr '\n' ' ' < "$ID" | awk 'NF == 3 && $1 ~ /^[0-9]+$/ && length($2) == 64 && $2 !~ /[^0-9a-f]/ &&
-        $3 ~ /^[0-9]+:[0-9]+:[0-9]+:[0-9]+$/ && split($3, s, ":") == 4 && s[3] == $1 { print $3 }')
-    [ -n "$ID_STAT" ] || refuse "system.raw.id is not \"<size> <sha256> <dev:inode:size:mtime>\""
-    [ "$(stat -c '%d:%i:%s:%Y' "$STAGE/system.raw" 2>/dev/null)" = "$ID_STAT" ] ||
-        refuse "system.raw changed since it was verified (system.raw.id $ID_STAT, now $(stat -c '%d:%i:%s:%Y' "$STAGE/system.raw" 2>/dev/null))"
+    # Guest image identity: either a staged regular system.raw (system.raw.id)
+    # or an activated read-only logical partition in super (super_guest.id).
+    if [ -f "$STAGE/super_guest.id" ] && [ ! -f "$STAGE/system.raw" ]; then
+        SG_ID="$STAGE/super_guest.id"
+        [ ! -L "$SG_ID" ] && root_only "$SG_ID" || refuse "super_guest.id is a link, or not root's"
+        SG_LINE=$(tr '\n' ' ' < "$SG_ID" | awk 'NF == 3 && $1 ~ /^[0-9]+$/ && $1 >= 4096 && ($1 % 4096) == 0 &&
+            length($2) == 64 && $2 !~ /[^0-9a-f]/ &&
+            ($3 == "/dev/block/mapper/twiceos_guest" || $3 == "/dev/block/mapper/twiceos_guest_a" || $3 == "/dev/block/mapper/twiceos_guest_b") {
+            print $1 " " $3
+        }')
+        [ -n "$SG_LINE" ] || refuse "super_guest.id is not \"<size> <sha256> /dev/block/mapper/twiceos_guest{,_a,_b}\""
+        SG_SIZE=${SG_LINE%% *}
+        SG_DEV=${SG_LINE#* }
+        [ -b "$SG_DEV" ] || refuse "super guest block device $SG_DEV is not mapped"
+        SG_ACTUAL=$(blockdev --getsize64 "$SG_DEV" 2>/dev/null)
+        [ "$SG_ACTUAL" = "$SG_SIZE" ] ||
+            refuse "super guest block device $SG_DEV size changed (expected $SG_SIZE, got ${SG_ACTUAL:-unknown})"
+        ONEOS_SUPER_GUEST_DEV="$SG_DEV"
+        export ONEOS_SUPER_GUEST_DEV
+    else
+        # system.raw is verified once, at staging (10 GB); since then its identity
+        # must be unchanged: "<size> <sha256>" and stat dev:inode:size:mtime.
+        ID="$STAGE/system.raw.id"
+        [ ! -L "$STAGE/system.raw" ] && root_only "$STAGE/system.raw" || refuse "system.raw is a link, or not root's"
+        [ -f "$ID" ] && root_only "$ID" || refuse "system.raw.id is missing, or not root's"
+        ID_STAT=$(tr '\n' ' ' < "$ID" | awk 'NF == 3 && $1 ~ /^[0-9]+$/ && length($2) == 64 && $2 !~ /[^0-9a-f]/ &&
+            $3 ~ /^[0-9]+:[0-9]+:[0-9]+:[0-9]+$/ && split($3, s, ":") == 4 && s[3] == $1 { print $3 }')
+        [ -n "$ID_STAT" ] || refuse "system.raw.id is not \"<size> <sha256> <dev:inode:size:mtime>\""
+        [ "$(stat -c '%d:%i:%s:%Y' "$STAGE/system.raw" 2>/dev/null)" = "$ID_STAT" ] ||
+            refuse "system.raw changed since it was verified (system.raw.id $ID_STAT, now $(stat -c '%d:%i:%s:%Y' "$STAGE/system.raw" 2>/dev/null))"
+    fi
     # The ways back to One UI and the session log cannot be switched off from
     # the app: the root script never writes these keys, checked again here.
     ENVF="$STAGE/session.env"

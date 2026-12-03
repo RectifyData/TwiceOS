@@ -590,6 +590,10 @@ add)
         grep -q "^$dk=" "$NEW" || return 1
         sed -i "/^$dk=/d" "$NEW"
     }
+    # Declare ro.twiceos.guest=1 so TwiceOS running inside the guest switches to
+    # guest-only controls (addons, Back to One UI) and blocks installing another guest.
+    drop_new ro.twiceos.guest
+    echo "ro.twiceos.guest=1" >> "$NEW"
     GUEST_OPLUS=0
     [ -f "$ROOTFS/system/framework/oplus-services.jar" ] && GUEST_OPLUS=1
     # ColorOS's records of its last boot's kind, when One UI's own property store holds one

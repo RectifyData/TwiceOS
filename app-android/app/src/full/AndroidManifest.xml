@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 0.4.45: the app's own update through Android's installer when root is off
          (AppUpdater); the user confirms each install. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -29,9 +30,21 @@
         <receiver
             android:name=".session.AppUpdater$ResultReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".session.OneOsStickyBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="com.fahadali.oneos.action.CANCEL_STICKY_BOOT" />
+            </intent-filter>
+        </receiver>
         <activity android:name=".ui.NativeDsuActivity" android:exported="false" />
+        <activity android:name=".ui.OneOsStickyActivity" android:exported="false" />
         <activity android:name=".ui.SuperStickyActivity" android:exported="false" />
         <activity android:name=".ui.StickySettingsActivity" android:exported="false" />
+        <activity android:name=".ui.UserManualActivity" android:exported="false" />
+        <activity android:name=".ui.CustomRomImportActivity" android:exported="false" />
         <!-- Direct guest entry bypasses host-only OneOS onboarding. No intent can trigger a root action. -->
         <activity-alias android:name=".StickyModeLauncher" android:targetActivity=".ui.NativeDsuActivity"
             android:label="TwiceOS Sticky Mode" android:exported="true">

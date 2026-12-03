@@ -49,16 +49,6 @@ class SettingsPreferenceFragment : InsetPreferenceFragment() {
             })
         }
         val setup = category(R.string.advanced_card_system)
-        setup.addDescribedPreference(Preference(ctx).apply {
-            key = "twiceos_native_dsu"
-            title = "Sticky Mode"
-            summary = "Choose DSU Sticky, OneOS Sticky or Super Sticky"
-            isIconSpaceReserved = false
-            setOnPreferenceClickListener {
-                startActivity(Intent(ctx, StickySettingsActivity::class.java))
-                true
-            }
-        })
         row(setup, R.string.image_title, R.string.advanced_file_summary, OuiIcons.drawable.ic_oui_folder_open, ImageActivity::class.java)
         row(setup, R.string.space_title, R.string.advanced_space_summary, OuiIcons.drawable.ic_oui_manage_storage_outline, OldStagesActivity::class.java)
         row(setup, R.string.prepare_title, R.string.advanced_setup_summary, OuiIcons.drawable.ic_oui_refresh, PrepareActivity::class.java)
@@ -125,7 +115,28 @@ class SettingsPreferenceFragment : InsetPreferenceFragment() {
                 setOnPreferenceClickListener { activity?.let { SessionRestore.confirm(it) }; true }
             })
         }
+        val more = PreferenceCategory(ctx).apply { title = "More"; preferenceScreen.addPreference(this) }
+        more.addDescribedPreference(Preference(ctx).apply {
+            key = "twiceos_native_dsu"
+            title = "Sticky Mode"
+            summary = "Configure Auto-Boot, Super Storage, or DSU Sticky"
+            setIcon(OuiIcons.drawable.ic_oui_lock)
+            setOnPreferenceClickListener {
+                startActivity(Intent(ctx, StickySettingsActivity::class.java))
+                true
+            }
+        })
         val help = category(R.string.settings_help)
+        help.addDescribedPreference(Preference(ctx).apply {
+            key = "twiceos_user_manual"
+            title = "User manual"
+            summary = "How TwiceOS, Auto-Boot, Super Storage, and recovery work"
+            setIcon(OuiIcons.drawable.ic_oui_folder_open)
+            setOnPreferenceClickListener {
+                startActivity(Intent(ctx, UserManualActivity::class.java))
+                true
+            }
+        })
         row(help, R.string.about_title, target = AboutActivity::class.java)
         row(help, R.string.team_title, R.string.advanced_team_summary, target = DebugSettingsActivity::class.java)
         preferenceScreen.addBottomInset()
